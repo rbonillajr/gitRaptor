@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 pub mod add_target;
+pub mod autostart;
 pub mod exception_command;
 pub mod ingest;
 pub mod launcher;

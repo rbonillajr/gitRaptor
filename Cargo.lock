@@ -1590,6 +1590,7 @@ name = "gitraptor-desktop"
 version = "0.0.0"
 dependencies = [
  "gitraptor-api",
+ "nix",
  "serde",
  "serde_json",
  "tauri",

@@ -1,6 +1,7 @@
 //! Tauri backend of the GitRaptor desktop app. It is a client of the engine like the TUI: no Git
-//! logic, a closed list of IPC commands and one plugin (the folder dialog, opened only by the
-//! backend). It reads neither the environment nor the command line.
+//! logic, a closed list of IPC commands and one plugin (the native dialog: the folder picker and the
+//! autostart confirmation, both opened only by the backend, never reachable from the webview). It
+//! reads neither the environment nor the command line.
 
 pub mod commands;
 pub mod engine;
