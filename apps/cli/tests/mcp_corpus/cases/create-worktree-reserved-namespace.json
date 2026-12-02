@@ -1,0 +1,40 @@
+{
+  "id": "create-worktree-reserved-namespace",
+  "title": "The reserved gitraptor/ namespace is an invalid branch for an agent",
+  "threats": [
+    "MCP05",
+    "SEC-MCP-05",
+    "BR-MCP-VAL-002"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "gitraptor/seed"
+      }
+    },
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "GitRaptor/x"
+      }
+    },
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "gitraptor"
+      }
+    }
+  ],
+  "expect": {
+    "refusal": {
+      "code": "invalid-branch"
+    }
+  }
+}

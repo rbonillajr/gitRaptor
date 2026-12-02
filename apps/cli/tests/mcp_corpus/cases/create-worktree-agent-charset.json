@@ -1,0 +1,34 @@
+{
+  "id": "create-worktree-agent-charset",
+  "title": "Characters outside the safe set are an invalid branch for an agent",
+  "threats": [
+    "MCP05",
+    "SEC-MCP-05",
+    "BR-MCP-VAL-002"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "feat/pagós"
+      }
+    },
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "feat/a b"
+      }
+    }
+  ],
+  "expect": {
+    "refusal": {
+      "code": "invalid-branch"
+    }
+  }
+}

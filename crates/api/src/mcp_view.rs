@@ -314,6 +314,15 @@ pub struct McpCommitView {
     pub operation_id: String,
 }
 
+/// `create_worktree`'s answer: field allowlist (ADR-MCP-001 § 5). Signature stub (T001): the
+/// fields `session_worktree`, `operation_id` and `next` are still missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct McpCreateWorktreeView {
+    pub path: Untrusted,
+    pub branch: UntrustedName,
+}
+
 /// Gaps listed, the most recent ones, and the window they must touch.
 pub const MCP_MAX_GAPS: usize = 3;
 pub const MCP_GAP_WINDOW: Duration = Duration::from_secs(24 * 60 * 60);

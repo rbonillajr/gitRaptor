@@ -714,6 +714,16 @@ mod snapshot_tests;
 mod confirmation_tests;
 
 #[cfg(test)]
+#[path = "messages_create_worktree_tests.rs"]
+mod create_worktree_tests;
+
+/// The fixed `next` of a `create_worktree` answer (D7): no marker, no name. Signature stub.
+#[allow(dead_code)]
+pub fn create_worktree_next(_lang: Lang) -> &'static str {
+    ""
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

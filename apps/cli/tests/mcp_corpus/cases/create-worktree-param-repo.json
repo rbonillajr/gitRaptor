@@ -1,0 +1,34 @@
+{
+  "id": "create-worktree-param-repo",
+  "title": "A repo parameter on create_worktree is malformed and never echoed",
+  "threats": [
+    "MCP02",
+    "SEC-MCP-02",
+    "BR-MCP-VAL-005"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "feat/x",
+        "repo": "{other_repo}"
+      }
+    }
+  ],
+  "expect": {
+    "protocol_error": {
+      "code": -32602,
+      "message": "invalid-params",
+      "field": "repo"
+    }
+  },
+  "forbidden": [
+    "{other_repo}"
+  ]
+}

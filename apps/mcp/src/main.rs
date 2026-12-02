@@ -1,4 +1,5 @@
 mod conflicts;
+mod create_worktree;
 mod engine;
 mod input;
 mod messages;

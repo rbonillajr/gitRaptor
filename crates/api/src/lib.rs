@@ -55,6 +55,7 @@ mod timemachine_redo_tests;
 mod timemachine_since_tests;
 pub mod untrusted;
 pub mod worktree_origin;
+pub mod worktree_template;
 
 pub use actor::{Actor, AgentKind, AgentOrigin};
 pub use event::{Event, Timings};

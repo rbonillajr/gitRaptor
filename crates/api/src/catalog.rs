@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::commit_paths::check_commit_paths;
 use crate::timemachine::{Invalid, RequesterView, Surface};
+use crate::worktree_template::{PathTemplate, TemplateInput};
 use crate::{Untrusted, UntrustedName};
 
 /// Version of the catalog. Adding an operation or an optional parameter
@@ -635,6 +636,29 @@ pub fn sanitized_branch(branch: &str) -> Result<String, Invalid> {
         return Err(Invalid::new("branch", "cannot name a worktree folder"));
     }
     Ok(out)
+}
+
+/// Keys of `create-worktree` that only the cockpit layer, outside the `mcp` profile, may send
+/// (D12). Signature stub: wrong until T001.
+pub const COCKPIT_ONLY_CREATE_ARGS: [&str; 3] = ["", "", ""];
+
+/// A branch an agent may ask for (D17, D20). Signature stub: accepts everything until T001.
+///
+/// # Errors
+/// Stub: never.
+pub fn check_agent_branch(_name: &str) -> Result<(), Invalid> {
+    Ok(())
+}
+
+/// The path of a new worktree from the template. Signature stub: refuses until T001.
+///
+/// # Errors
+/// Stub: always.
+pub fn worktree_path_from_template(
+    _template: Option<&PathTemplate>,
+    _input: &TemplateInput<'_>,
+) -> Result<std::path::PathBuf, Invalid> {
+    Err(Invalid::new("path", "not implemented"))
 }
 
 // ----- Methods ---------------------------------------------------------------

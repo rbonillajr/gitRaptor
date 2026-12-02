@@ -173,6 +173,18 @@ impl Engine {
         })
     }
 
+    /// `operation.prepare` and `operation.run` of a protected operation with `args`, in the same
+    /// connection and under the same lock as [`Engine::snapshot`]. Signature stub
+    /// (DS-US-MCP-019 T006).
+    #[allow(dead_code)]
+    pub fn prepare_and_run(
+        &self,
+        _op: OperationId,
+        _args: serde_json::Map<String, Value>,
+    ) -> Result<gitraptor_api::timemachine::OperationRunResult, ToolRefusal> {
+        Err(McpToolError::Internal.into())
+    }
+
     /// `safe_commit`: the session's worktree from `mcp.status`, then `operation.prepare` and
     /// `operation.run` of a `commit` in the same connection, under the same lock as
     /// [`Engine::status`]. A second write while one holds the connection is
@@ -654,3 +666,7 @@ mod status_tests;
 #[cfg(test)]
 #[path = "engine_confirmation_tests.rs"]
 mod confirmation_tests;
+
+#[cfg(test)]
+#[path = "engine_create_worktree_tests.rs"]
+mod create_worktree_tests;
