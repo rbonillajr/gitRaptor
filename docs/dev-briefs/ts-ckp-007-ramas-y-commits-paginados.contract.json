@@ -1,0 +1,226 @@
+{
+  "source": {
+    "kind": "spec",
+    "ref": "docs/requirements/features/cockpit/dev-specs/TS-CKP-007-ramas-y-commits-paginados.md"
+  },
+  "goal": {
+    "intent": "La app de escritorio echa en falta el árbol de commits: necesita saber todas las ramas del repo y recorrer los commits de cualquiera, por páginas y con filtros, por el canal del motor y sin leer Git.",
+    "endState": "El motor atiende refs.list y log.page (solo lectura con gitoxide, cursor opaco por conexión, topes por página y por recorrido, filtros literales por asunto y autor, rango base..rama), los anuncia en hello.methods solo a la TUI y a la app, y no expone nada al perfil mcp.",
+    "nonGoals": [
+      "No busca por ruta de archivo (US-DSK-017) ni calcula el diff de un commit (TS-CKP-006)",
+      "No publica el agente por commit (queda para graph.commit-actor)",
+      "No crea, cambia ni borra ramas (US-DSK-012) ni toca graph.lanes",
+      "No expone los métodos a raptor-mcp",
+      "No sube la versión del protocolo"
+    ]
+  },
+  "suite": {
+    "command": "node tools/test/nextest-junit.mjs -p gitraptor-api -p gitraptor-git -p gitraptor-core -p gitraptor-testkit"
+  },
+  "layers": {
+    "runtime": {
+      "commands": [
+        {
+          "id": "suite",
+          "cmd": "node tools/test/nextest-junit.mjs -p gitraptor-api -p gitraptor-git -p gitraptor-core -p gitraptor-testkit"
+        }
+      ],
+      "report": "target/nextest/ci/junit-paths.xml"
+    }
+  },
+  "budget": {
+    "maxRounds": 3,
+    "verifyTimeoutMs": 900000,
+    "suiteTimeoutMs": 2400000
+  },
+  "criteria": [
+    {
+      "id": "CKP007-001",
+      "statement": "refs.list y log.page salen en hello.methods de la TUI y de la app y no en raptor-mcp; una conexión de perfil mcp que los invoca recibe not-found; un campo de más (incluidos agent y path) es invalid-params",
+      "verify": "cargo test -p gitraptor-api --test ts_ckp_007_wire 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_001 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-api --test legacy_protocols 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/api/tests/ts_ckp_007_wire.rs",
+        "crates/core/tests/ts_ckp_007_query.rs",
+        "crates/api/tests/legacy_protocols.rs"
+      ]
+    },
+    {
+      "id": "CKP007-002",
+      "statement": "Ref sin prefijo refs/heads/ ni refs/remotes/, revspecs (HEAD~1, main^, @{-1}, :/x), oid abreviado o en mayúsculas, limit 0 o 201, filtro vacío, de 257 bytes o con control, cursor mal formado y cursor con otro rev o text se rechazan con invalid-params",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_002 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-003",
+      "statement": "refs.list trae todas las ramas locales y remotas (locales antes, por nombre) con worktree, agente y ahead/behind; el filtro \"pagos\" o \"PAGOS\" trae feat-pagos y feat-pagos-v2; 501 ramas dan 500 con total 501, has_more y cut count; con plazo vencido el conteo sale not-counted",
+      "verify": "cargo test -p gitraptor-git --test ts_ckp_007_branches ckp007_003 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_003 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/git/tests/ts_ckp_007_branches.rs",
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-004",
+      "statement": "Recorrer una rama de 1.000 commits en páginas de 50 da cada commit una vez, con fecha no creciente, la última sin has_more ni cursor; repetir una página con el mismo cursor da la misma página",
+      "verify": "cargo test -p gitraptor-git --test ts_ckp_007_history ckp007_004 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_004 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/git/tests/ts_ckp_007_history.rs",
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-005",
+      "statement": "Mover la punta de la rama o de la base entre páginas da restart tip-moved; el cursor de otra conexión, uno manipulado y el primero tras emitir 9 dan restart expired; un cursor de más de 10 minutos ya no se admite (get con reloj inyectado)",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_005 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-core --lib channel::history::cursor 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs",
+        "crates/core/src/channel/history/cursor_tests.rs"
+      ]
+    },
+    {
+      "id": "CKP007-006",
+      "statement": "base..rama trae tantos commits como el ahead del worktree y el total del carril de graph.lanes; un oid huérfano, un blob, un oid de otro repo y uno inexistente responden el mismo not-found con el mismo mensaje",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_006 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-007",
+      "statement": "El filtro de texto \"rounding\" encuentra \"fix: rounding in invoices\" con su autor y sin campo de actor; el autor se filtra sin distinguir mayúsculas; los caracteres de patrón se buscan literales; texto y autor se exigen a la vez; ninguna respuesta contiene el correo del autor",
+      "verify": "cargo test -p gitraptor-git --test ts_ckp_007_history ckp007_007 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed' && cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_007 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/git/tests/ts_ckp_007_history.rs",
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-008",
+      "statement": "Una búsqueda sin resultados en una rama de 25.000 commits corta a 10.000 examinados con cursor y llega a examined_total 25.000 siguiéndolos; con plazo forzado corta por time con cursor; 200 commits de asuntos largos respetan el tope de bytes, y tras un recorte por bytes con filtro activo seguir el cursor no pierde ni repite ningún commit",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_008 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-009",
+      "statement": "query.cancel sobre un log.page en vuelo responde query-cancelled y una segunda consulta de la misma conexión responde query-busy al momento",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_009 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-010",
+      "statement": "repo_id mal formado es invalid-params; repo desconocido con el motor observando es not-found; repo no observado responde outcome repo-unavailable en los dos métodos",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_010 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-011",
+      "statement": "Con el repo canario armado, refs.list y log.page con filtros no disparan el canario (sin proceso hijo)",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_011 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-012",
+      "statement": "Tras varias consultas, el perfil temporal y los logs no contienen asunto, autor ni correo canario; las líneas refs_list y log_page solo llevan sus campos; otra conexión no recibe la respuesta",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_012 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_query.rs"
+      ]
+    },
+    {
+      "id": "CKP007-013",
+      "statement": "Un commit con \"Co-Authored-By: Claude\" no sale atribuido a un agente y el cable no lleva actor",
+      "verify": "cargo test -p gitraptor-git --test ts_ckp_007_history ckp007_013 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/git/tests/ts_ckp_007_history.rs"
+      ]
+    },
+    {
+      "id": "CKP007-FIT",
+      "statement": "Los módulos nuevos del lector y del canal existen y no lanzan procesos, no parsean revspecs ni leen el correo del autor",
+      "verify": "cargo test -p gitraptor-core --test ts_ckp_007_boundary ckp007_fit 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
+      "layer": "runtime",
+      "origin": "story",
+      "tests": [
+        "crates/core/tests/ts_ckp_007_boundary.rs"
+      ]
+    }
+  ],
+  "constraints": {
+    "deny_paths": [
+      "docs/ARTIFACTS.md",
+      "docs/architecture/decisions/ADR-GRD-008*",
+      "apps/mcp/**",
+      "apps/desktop/**"
+    ],
+    "allow_dependency_changes": false
+  },
+  "scope": {
+    "projects": [
+      "gitraptor-api",
+      "gitraptor-git",
+      "gitraptor-core"
+    ]
+  },
+  "hops": {
+    "design": {
+      "agent": "main-loop",
+      "model": "sonnet"
+    },
+    "critic": {
+      "agent": "nassa-dev-core:plan-critic",
+      "model": "opus"
+    },
+    "tester": {
+      "agent": "nassa-dev-core:criterion-tester",
+      "model": "sonnet"
+    },
+    "build": {
+      "agent": "nassa-dev-rust:rust-expert",
+      "model": "sonnet"
+    },
+    "review": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "opus"
+    },
+    "conformance": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "sonnet"
+    }
+  }
+}
