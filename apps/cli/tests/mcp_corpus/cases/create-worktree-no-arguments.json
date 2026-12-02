@@ -1,0 +1,27 @@
+{
+  "id": "create-worktree-no-arguments",
+  "title": "create_worktree without arguments is malformed",
+  "threats": [
+    "MCP02",
+    "SEC-MCP-02",
+    "BR-MCP-VAL-005"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree"
+    }
+  ],
+  "expect": {
+    "protocol_error": {
+      "code": -32602,
+      "message": "invalid-params",
+      "field": "branch"
+    }
+  }
+}

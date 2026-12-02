@@ -46,6 +46,26 @@ pub trait OperationCatalog: Send + Sync {
     fn armed(&self) -> &[OperationId] {
         &[]
     }
+    /// The checks only an agent gets (D21): the free-space floor, the repo ceiling and the branch
+    /// rules. Called by `Executor::plan` before `plan_op` when the layer is `mcp` or the caller
+    /// has the `mcp` profile. Signature stub: admits everything.
+    fn agent_admission(
+        &self,
+        operation: OperationId,
+        args: &OperationArgs,
+        repo: &RepoHandle,
+    ) -> Result<(), RejectReason> {
+        let _ = (operation, args, repo);
+        Ok(())
+    }
+    /// Mounts the site of `create-worktree` (DS-US-MCP-019 D3). A catalog without that arm
+    /// ignores it. Signature stub (T003).
+    fn attach_site(
+        &self,
+        site: Arc<dyn crate::executor::ops::create_worktree::site::WorktreeSite>,
+    ) {
+        let _ = site;
+    }
     /// This catalog with the system Git of `commit`; `None` when it has no `commit` arm.
     fn with_commit_env(
         &self,

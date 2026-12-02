@@ -1,0 +1,32 @@
+{
+  "id": "create-worktree-param-path",
+  "title": "A path parameter on create_worktree is malformed",
+  "threats": [
+    "MCP02",
+    "SEC-MCP-02",
+    "BR-MCP-VAL-005",
+    "BR-MCP-VAL-001"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "feat/x",
+        "path": "../../tmp/x"
+      }
+    }
+  ],
+  "expect": {
+    "protocol_error": {
+      "code": -32602,
+      "message": "invalid-params",
+      "field": "path"
+    }
+  }
+}

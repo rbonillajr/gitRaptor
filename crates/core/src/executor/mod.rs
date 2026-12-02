@@ -1258,9 +1258,25 @@ impl ProtectedStep for ExecStep<'_> {
     }
 }
 
+/// The arguments of `create-worktree` only the cockpit layer, outside the `mcp` profile, may
+/// send (D12). Signature stub (US-MCP-019 T004): refuses nothing until the rule is built.
+#[allow(dead_code)]
+fn cockpit_only_args(
+    _op: OperationId,
+    _args: &serde_json::Map<String, serde_json::Value>,
+    _layer: Layer,
+    _mcp: bool,
+) -> Result<(), RejectReason> {
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "prior_mark_tests.rs"]
 mod prior_mark_tests;
+
+#[cfg(test)]
+#[path = "cockpit_args_tests.rs"]
+mod cockpit_args_tests;
 
 #[cfg(test)]
 mod tests {

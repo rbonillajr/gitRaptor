@@ -24,6 +24,26 @@ pub struct Settings {
     /// Time Machine values (ADR-TMC-007).
     #[serde(rename = "timeMachine")]
     pub time_machine: Option<TimeMachine>,
+    /// Signature stub (US-MCP-019 T002): not read from a document and not in the schema yet.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub cockpit: Option<Cockpit>,
+    /// Signature stub (US-MCP-019 T002): not read from a document and not in the schema yet.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub worktree: Option<Worktree>,
+}
+
+/// `cockpit` section. Signature stub (US-MCP-019 T002).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Cockpit {
+    pub worktree_path_template: Option<String>,
+}
+
+/// `worktree` section. Signature stub (US-MCP-019 T002).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Worktree {
+    pub agent_repo_limit: Option<u32>,
 }
 
 /// `engine` section.

@@ -33,7 +33,8 @@ fn production_wires_the_engine_and_no_real_governed_arm() {
     // A governed arm (`commit`) is served only because the real engine decides.
     for op in ARMS {
         assert!(
-            entry(*op).governed.is_none() || *op == OperationId::Commit,
+            entry(*op).governed.is_none()
+                || matches!(*op, OperationId::Commit | OperationId::CreateWorktree),
             "{op:?} is governed"
         );
     }
@@ -41,9 +42,15 @@ fn production_wires_the_engine_and_no_real_governed_arm() {
     // The real engine decides; `NoGuardrails` does not.
     assert!(wiring.gate.decides());
     assert!(!NoGuardrails.decides());
+    // `create-worktree` is the first governed arm that writes in the repo: armed next to
+    // `commit` and `snapshot` (DS-US-MCP-019 T004).
     assert_eq!(
         wiring.catalog_armed(),
-        [OperationId::Commit, OperationId::Snapshot]
+        [
+            OperationId::Commit,
+            OperationId::Snapshot,
+            OperationId::CreateWorktree
+        ]
     );
 }
 
@@ -60,7 +67,11 @@ fn test_arms_are_inert_without_the_variable() {
     ] {
         assert_eq!(
             armed(&vars),
-            [OperationId::Commit, OperationId::Snapshot],
+            [
+                OperationId::Commit,
+                OperationId::Snapshot,
+                OperationId::CreateWorktree
+            ],
             "{vars:?}"
         );
     }
@@ -79,6 +90,15 @@ fn test_arms_are_armed_with_both_variables_in_a_debug_build() {
     for op in TEST_ARMS {
         assert!(armed.contains(&op), "{op:?} not armed: {armed:?}");
     }
+    // The production arm and the test arm of `create-worktree` share the operation: once.
+    assert_eq!(
+        armed
+            .iter()
+            .filter(|op| **op == OperationId::CreateWorktree)
+            .count(),
+        1,
+        "create-worktree is armed once with the test arms: {armed:?}"
+    );
 }
 
 /// CKP003-RELEASE: without `debug_assertions` the variables never request the test arms; with it,

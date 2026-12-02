@@ -4,6 +4,7 @@
 
 mod commit;
 mod commit_paths;
+pub mod create_worktree;
 mod snapshot;
 #[cfg(debug_assertions)]
 mod test_arms;
@@ -166,6 +167,9 @@ impl OperationsWiring {
 #[cfg(test)]
 #[path = "arms_tests.rs"]
 mod arms_tests;
+
+#[cfg(test)]
+mod create_worktree_tests;
 
 #[cfg(test)]
 mod tests {
