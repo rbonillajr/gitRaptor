@@ -26,11 +26,13 @@ mod engine;
 mod events;
 mod graph;
 mod guard;
+mod log;
 mod mcp;
 mod observation;
 mod operation;
 mod prediction;
 mod query;
+mod refs;
 mod registration;
 mod repo;
 mod requester;
@@ -49,11 +51,13 @@ pub use engine::*;
 pub use events::*;
 pub use graph::*;
 pub use guard::*;
+pub use log::*;
 pub use mcp::*;
 pub use observation::*;
 pub use operation::*;
 pub use prediction::*;
 pub use query::*;
+pub use refs::*;
 pub use registration::*;
 pub use repo::*;
 pub use requester::*;
@@ -85,6 +89,8 @@ pub const GROUPS: &[&Group] = &[
     &query::GROUP,
     &diff::GROUP,
     &graph::GROUP,
+    &log::GROUP,
+    &refs::GROUP,
 ];
 
 /// What one contract module declares, in its own file.

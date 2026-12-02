@@ -19,6 +19,8 @@ mod diff;
 #[cfg(any(unix, windows))]
 mod graph;
 #[cfg(any(unix, windows))]
+mod history;
+#[cfg(any(unix, windows))]
 mod limits;
 pub mod marks;
 #[cfg(any(unix, windows))]
@@ -30,6 +32,8 @@ mod mcp_status;
 pub mod peer;
 #[cfg(any(unix, windows))]
 mod query;
+#[cfg(any(unix, windows))]
+mod refs;
 #[cfg(all(debug_assertions, any(unix, windows)))]
 #[doc(hidden)]
 pub use query::QueryGate;
