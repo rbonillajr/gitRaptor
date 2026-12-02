@@ -35,6 +35,10 @@ pub(in crate::channel) struct LogCursors {
     entries: VecDeque<(String, LogCursorEntry)>,
 }
 
+#[cfg(test)]
+#[path = "cursor_tests.rs"]
+mod tests;
+
 impl LogCursors {
     /// Stores the entry and returns its handle; `None` when no random handle could be made.
     pub(in crate::channel) fn mint(
