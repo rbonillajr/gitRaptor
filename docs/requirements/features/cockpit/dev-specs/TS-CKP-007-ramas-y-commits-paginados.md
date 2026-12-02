@@ -248,6 +248,8 @@ graph LR
 
 ### T001 — Declarar el contrato y escribir en rojo los tests con los stubs
 
+> **Estado (2026-12-02):** los tipos de `api`, `methods/{refs,log}.rs`, `legacy_protocols.rs`, los stubs de `git` y del canal y `conn.rs` ya existen (commit de stubs, antes de la línea base): no se recrean ni se pisan. Queda en T001 solo escribir los archivos de test del contrato (`ts_ckp_007_*`, `cursor_tests.rs`).
+
 **Objetivo.** Los criterios CKP007-001 a CKP007-013 en rojo contra tipos y firmas que ya compilan. Fuera: cualquier cálculo real.
 
 **Ubicación.**
@@ -278,7 +280,7 @@ graph LR
 3. Declarar `REFS_LIST` en `methods/refs.rs` y `LOG_PAGE` en `methods/log.rs` con `method(NAME, false, false).since(CAPABILITIES_PROTOCOL)`; `GROUP` con `..Group::new("refs")` y `..Group::new("log")`, sin `errors` ni `error_block` (D1, D16).
 4. Escribir los stubs: las funciones de `crates/git` devuelven `Err(ReadError::Unavailable("not implemented".into()))`; los `start` del canal devuelven `Err(ErrorObject::new(code::INTERNAL, "not implemented"))`; `LogCursors::mint` devuelve `None` y `LogCursors::get` devuelve `None`. Ningún `todo!()` ni `unimplemented!()`.
 5. Añadir en `conn.rs` el campo `log_cursors: Arc<Mutex<super::history::cursor::LogCursors>>` junto a `queries`, inicializado con `Arc::default()` donde se construye `queries`, y justo después del brazo de `GRAPH_LANES` los brazos `methods::REFS_LIST => …super::refs::start(self.ctx, &self.queries, &self.outbox, request)` y `methods::LOG_PAGE => …super::history::start(self.ctx, &self.queries, &self.log_cursors, &self.outbox, request)`, con la misma forma que el de `GRAPH_LANES` (solo delegan y responden el `Err`).
-6. Escribir los tests de § 9.4 en sus archivos, cada uno con su id `CKP007-xxx` en el nombre o en un comentario de una línea. Commit de stubs y tests antes de la línea base.
+6. Escribir los tests de § 9.4 en sus archivos, cada uno con su id en el **nombre de la función** (`ckp007_004_…`, `ckp007_fit_…`): los `verify` del contrato filtran por ese prefijo y un id solo en un comentario corre 0 tests. Commit de stubs y tests antes de la línea base.
 
 > **Nota técnica.** Los tests de `crates/core/tests/` usan sockets Unix: `#![cfg(any(target_os = "macos", target_os = "linux"))]`, como `ts_ckp_006_diff_query.rs`. Repos con `gitraptor_testkit::Fixture` en directorios temporales; nunca este repo ni el perfil real (NFR-01). Preparar el fixture con el `git` del sistema (commits, ramas, `update-ref`) está permitido: es el test, no el código de producción.
 
@@ -358,7 +360,7 @@ graph LR
 **Objetivo.** El daemon responde `log.page` con cursores que solo valen en la conexión que los recibió.
 
 **Ubicación.**
-- `crates/core/src/channel/history/cursor.rs` (**MODIFY**): `LogCursors`, `LogCursorEntry`
+- `crates/core/src/channel/history/cursor.rs` (**MODIFY**): `LogCursors`, `LogCursorEntry`; los tests unitarios viven en `cursor_tests.rs` (montado con `#[cfg(test)] #[path]`, firmado en el contrato)
 - `crates/core/src/channel/history.rs` (**MODIFY**): `start`, el trabajo y el mapeo
 
 **Pasos**
@@ -367,7 +369,7 @@ graph LR
 3. Con cursor: `get` sobre la tabla de la conexión; ausente o caducado → responder por el pool `restart {reason: expired}`. Presente con otros `repo_id`, `rev`, `base`, `text` o `author` → `invalid-params` (D4).
 4. Resolver el repo con la regla de D16; registrar el token y encolar el trabajo con la tabla de cursores (`Arc`), los parámetros validados y la entrada del cursor si la hay.
 5. En el trabajo: abrir el lector, llamar a `log_page` con `GitLogLimits { limit, max_examined: MAX_LOG_EXAMINED, max_summary_bytes: 256, max_author_bytes: 256, max_parents: 16, deadline }` y mapear: `Missing` → `not-found`; `TipMoved` → `restart {tip-moved}`; `ReadError::InvalidInput` → `invalid-params`; otro error → `INTERNAL "log failed"`.
-6. Recortar por bytes como `refs.list` (`MAX_LOG_RESPONSE_BYTES`); si se quitan commits, la posición del cursor pasa a la del último entregado y `cut: bytes`.
+6. Recortar por bytes como `refs.list` (`MAX_LOG_RESPONSE_BYTES`); si se quitan commits, la posición del cursor pasa a `GitLogCommit.position` del último entregado (la posición del recorrido tras consumirlo, también con filtros) y su oid pasa a `last`, y `cut: bytes`.
 7. Si `has_more`, emitir el cursor siguiente con `mint` (posición, último consumido, `examined_total`, puntas fijadas, parámetros); si `mint` da `None`, responder la página con `has_more: true`, sin cursor y `cut` sin cambiar (la app vuelve a empezar).
    7.1 ⛔7.1 Bloquear la tabla solo para `get` y `mint`, nunca durante el recorrido: el hilo de la conexión la consulta mientras el pool trabaja.
 8. Registrar `log_page` con `repo`, `ms`, `commits`, `examined`, `cut` y `resumed` (D18).
@@ -560,7 +562,8 @@ pub struct GitLogFilter { pub text: Option<String>, pub author: Option<String> }
 pub struct GitLogLimits { pub limit: usize, pub max_examined: usize, pub max_summary_bytes: usize,
                           pub max_author_bytes: usize, pub max_parents: usize, pub deadline: std::time::Instant }
 pub struct GitLogCommit { pub id: String, pub parents: Vec<String>, pub parents_total: usize,
-                          pub summary: String, pub author: String, pub committed_s: i64 }   // sin correo
+                          pub summary: String, pub author: String, pub committed_s: i64,
+                          pub position: u64 }   // posición del recorrido tras consumir este commit; sin correo
 pub enum GitLogCut { Examined, Time, WalkLimit }
 pub struct GitLogPage { pub commits: Vec<GitLogCommit>, pub tip: String, pub hidden: Option<String>,
                         pub position: u64, pub last: Option<String>, pub examined: usize,

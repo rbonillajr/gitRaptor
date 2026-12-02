@@ -57,6 +57,8 @@ pub struct GitLogCommit {
     pub summary: String,
     pub author: String,
     pub committed_s: i64,
+    /// Position of the walk after consuming this commit (also with filters).
+    pub position: u64,
 }
 
 /// Why the walk stopped before the end.
