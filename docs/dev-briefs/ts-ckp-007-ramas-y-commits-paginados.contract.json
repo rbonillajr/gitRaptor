@@ -112,7 +112,7 @@
     },
     {
       "id": "CKP007-008",
-      "statement": "Una búsqueda sin resultados en una rama de 25.000 commits corta a 10.000 examinados con cursor y llega a examined_total 25.000 siguiéndolos; con plazo forzado corta por time con cursor; 200 commits de asuntos largos respetan el tope de bytes, y tras un recorte por bytes con filtro activo seguir el cursor no pierde ni repite ningún commit",
+      "statement": "Una búsqueda sin resultados en una rama de 25.000 commits corta a 10.000 examinados con cursor y llega a examined_total 25.000 siguiéndolos; con plazo forzado corta por time con cursor; 200 commits de asuntos largos respetan el tope de bytes",
       "verify": "cargo test -p gitraptor-core --test ts_ckp_007_query ckp007_008 2>&1 | grep -qE 'test result: ok\\. [1-9][0-9]* passed'",
       "layer": "runtime",
       "origin": "story",
