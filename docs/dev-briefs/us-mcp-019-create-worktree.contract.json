@@ -1,0 +1,251 @@
+{
+  "source": "docs/requirements/features/mcp/dev-specs/US-MCP-019-dev-spec.md",
+  "goal": {
+    "intent": "Un agente atribuido crea por MCP una rama nueva y su worktree desde la base confirmada, sin poder elegir la ruta ni reutilizar nada, con la operación create-worktree servida en producción y reutilizable por US-CKP-018 y US-WTL-001",
+    "endState": "OperationsWiring::production() sirve create-worktree sin ruta con la plantilla cockpit.worktreePathTemplate; raptor-mcp ofrece create_worktree {branch}; la ruta se valida tres veces y se verifica después; los argumentos de la capa cockpit (path, reuse_branch, seed_copy) se rechazan para la capa mcp y el perfil mcp; los tests de los siete escenarios de la historia pasan en macOS",
+    "nonGoals": [
+      "No se lanza ni se registra ningún agente al crear el worktree (D13)",
+      "No se construye el tope de worktrees por agente de US-GRP-024 ni reuse_branch/seed_copy/seedBuild de US-WTL-001: solo su forma de cable y la regla de capa",
+      "No se valida Windows ni Linux de extremo a extremo (etapa multiplataforma, G1)",
+      "No se toca docs/ARTIFACTS.md ni crates/git ni la política de Guardrails"
+    ]
+  },
+  "suite": {
+    "command": "node tools/test/nextest-junit.mjs"
+  },
+  "layers": {
+    "runtime": {
+      "commands": [
+        {
+          "id": "suite",
+          "cmd": "node tools/test/nextest-junit.mjs"
+        }
+      ],
+      "report": "target/nextest/ci/junit-paths.xml"
+    }
+  },
+  "criteria": [
+    {
+      "id": "W1",
+      "statement": "Cuando se usa el contrato de cable, CreateWorktreeArgs acepta reuse_branch y seed_copy (default false) sin cambiar su forma actual; las siete variantes nuevas de RejectReason y los ocho códigos nuevos de McpToolError (ALL de 42) viajan con su nombre de cable; la vista McpCreateWorktreeView tiene la forma fija; el esquema MCP solo tiene branch; check_agent_branch rechaza gitraptor/ (sin distinguir mayúsculas) y caracteres fuera de [A-Za-z0-9._/-]; PathTemplate solo expande sus marcadores cerrados y rechaza UNC, relativas, componentes de más de 255 bytes y nombres de dispositivo; NewPathExists solo para NewPathError::Exists; OperationRunResult.created no se serializa sin valor",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-api --test us_mcp_019_wire",
+      "layer": "runtime",
+      "tests": [
+        "crates/api/tests/us_mcp_019_wire.rs"
+      ]
+    },
+    {
+      "id": "M1",
+      "statement": "Los textos en y es de los ocho rechazos nuevos y el texto next existen, no repiten la rama y caben en 80 tokens, y base-missing nombra la acción del desarrollador",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-mcp --bin raptor-mcp messages::create_worktree_tests",
+      "layer": "runtime",
+      "tests": [
+        "apps/mcp/src/messages_create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "S1",
+      "statement": "cockpit.worktreePathTemplate y worktree.agentRepoLimit se leen del perfil y de la local personal (la local gana), se ignoran con diagnóstico en la del equipo, y un valor inválido o fuera de rango se descarta con diagnóstico y rige el valor por defecto; el schema generado tiene las secciones con sus niveles",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-policy settings::cockpit_tests",
+      "layer": "runtime",
+      "tests": [
+        "crates/policy/src/settings/cockpit_tests.rs"
+      ]
+    },
+    {
+      "id": "L1",
+      "statement": "Para create-worktree, path, reuse_branch y seed_copy presentes con cualquier valor (también false o null) se rechazan con not-available-for-layer desde la capa mcp y desde una conexión con perfil mcp aunque la capa sea cockpit, y solo pasan desde la capa cockpit sin perfil mcp; el rechazo ocurre antes de analizar los argumentos (la ausencia de efectos la mide E1)",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib executor::cockpit_args_tests",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/cockpit_args_tests.rs"
+      ]
+    },
+    {
+      "id": "S2",
+      "statement": "El sitio del brazo lee la base confirmada en cada llamada y un error de lectura cuenta como no confirmada; las raíces protegidas incluyen el perfil, el directorio común de cada repo observado y cada worktree observado; un repo bare rechaza con new-path-refused; un error del oplog o de statvfs cuenta como lleno (fallo cerrado)",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree::site::tests",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree/site_tests.rs"
+      ]
+    },
+    {
+      "id": "B1",
+      "statement": "Cuando se crea un worktree, la rama nace en el oid de la base confirmada y no en el HEAD del llamante; sin base confirmada o con la base sin rama local (solo remota) no se crea nada y nunca se parte de refs/remotes ni se hace fetch; la ruta sale de la plantilla (o <padre>/<repo>-<rama>) y el paso solo lanza git worktree add -b con argv fijo",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree_tests::the_branch_starts_at_the_confirmed_base_not_at_head executor::ops::create_worktree_tests::without_a_confirmed_base_nothing_is_created executor::ops::create_worktree_tests::a_missing_local_base_is_base_missing_and_never_uses_the_remote executor::ops::create_worktree_tests::the_step_only_runs_git_worktree_add executor::ops::create_worktree_tests::the_answer_has_path_branch_session_and_next",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "X1",
+      "statement": "Nada se reutiliza: una rama igual, una variante de mayúsculas o un prefijo de carpeta dan branch-exists; una carpeta existente da new-path-exists sin cambiar su (dev, inode) ni su contenido; un padre enlace simbólico da new-path-refused; en cada rechazo la rama y la carpeta no se crean y el oplog no avanza",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree_tests::an_existing_branch_or_case_variant_is_branch_exists executor::ops::create_worktree_tests::an_existing_folder_is_path_exists executor::ops::create_worktree_tests::a_symlinked_parent_is_invalid_location",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "T1",
+      "statement": "La ruta se comprueba antes de git aunque aparezca después del plan rehecho bajo el cerrojo y antes del paso (ningún git se lanza); un enlace sustituido tras el mkdir falla la verificación posterior sin borrar nada; un git que falla nunca borra contenido de la carpeta; si la ruta cambia entre preparar y ejecutar, run responde state-changed",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree_tests::a_path_that_appears_before_the_step_stops_it_before_git executor::ops::create_worktree_tests::a_symlink_swapped_in_after_mkdir_fails_the_post_check executor::ops::create_worktree_tests::a_failed_git_never_removes_content executor::ops::create_worktree_tests::a_path_changed_between_prepare_and_run_is_state_changed",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "A1",
+      "statement": "Para un agente (solicitante agente, capa mcp o perfil mcp con capa cockpit), el suelo de espacio libre y el techo durable por repo (contado desde el oplog, que sobrevive a un reinicio del daemon) rechazan con no-free-space y repo-worktree-limit sin crear nada; un llamante con perfil mcp y sin atribuir es rechazado con unattributed-without-cockpit sin crear nada; el espacio de nombres gitraptor/ y los caracteres fuera del juego seguro dan invalid-branch para un agente y la capa cockpit sin perfil mcp sí puede crear gitraptor/seed",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree_tests::below_the_free_space_floor_an_agent_creates_nothing executor::ops::create_worktree_tests::the_repo_ceiling_counts_from_the_oplog_and_survives_a_restart executor::ops::create_worktree_tests::an_agent_cannot_use_the_gitraptor_namespace executor::ops::create_worktree_tests::the_floor_and_ceiling_apply_to_the_mcp_profile_with_cockpit_layer",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "G1",
+      "statement": "Los registros del paso de create-worktree llevan operation_id y un motivo de vocabulario cerrado, un rechazo de plan solo motivo y branch_sha, y ninguna línea lleva la rama ni la ruta en claro (solo branch_sha y path_sha de 12 hex)",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib -- executor::ops::create_worktree_tests::logs_carry_ids_and_hashes_never_branch_or_path",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "P1",
+      "statement": "El brazo de producción de create-worktree está armado junto a commit y snapshot, la prueba de brazos gobernados sigue dejando fuera toda operación gobernada sin Guardrails, y el brazo de prueba con ruta de las pruebas de proceso sigue funcionando",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --lib executor::ops::arms_tests && cargo test -p gitraptor-core --test channel_protected && cargo test -p gitraptor-core --test ts_ckp_003_deadlock && cargo test -p gitraptor-cli --test guard_ts_ckp_003",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/src/executor/ops/arms_tests.rs"
+      ]
+    },
+    {
+      "id": "R1",
+      "statement": "Un cliente con la capacidad operation.create-worktree recibe created {path, branch} en el resultado de operation.run con la ruta canónica y la rama corta; sin la capacidad el resultado conserva su forma anterior",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-core --test us_mcp_019_run",
+      "layer": "runtime",
+      "tests": [
+        "crates/core/tests/us_mcp_019_run.rs"
+      ]
+    },
+    {
+      "id": "H1",
+      "statement": "La herramienta create_worktree solo acepta branch: path, reuse_branch, seed_copy, repo, force, expect_worktree y agent, o un branch que no es texto, dan -32602 invalid-params sin llamar al daemon; una rama no válida da invalid-branch sin llamar al daemon; ningún rechazo repite la rama; la respuesta lleva path, branch, session_worktree, operation_id y next; sin created la respuesta es internal; descripción y esquema caben en 150 tokens",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-mcp --bin raptor-mcp create_worktree",
+      "layer": "runtime",
+      "tests": [
+        "apps/mcp/src/create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "H2",
+      "statement": "Los motivos de rechazo del daemon se traducen a los códigos de la herramienta (branch-exists, path-exists, invalid-location, base-unconfirmed, base-missing, invalid-branch, no-free-space, repo-worktree-limit) y outcome-unknown solo ocurre después de enviar run",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-mcp --bin raptor-mcp engine::",
+      "layer": "runtime",
+      "tests": [
+        "apps/mcp/src/engine_create_worktree_tests.rs"
+      ]
+    },
+    {
+      "id": "E1",
+      "statement": "Con los binarios reales, un agente simulado crea la rama y su worktree desde la base (ruta de la plantilla, .git que apunta al repo, sin sesiones registradas), recibe los rechazos de los escenarios 2 a 5 sin efectos, y un agente que habla con el motor sin el MCP recibe not-available-for-layer sin avanzar el oplog",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-cli --test mcp_create_worktree",
+      "layer": "runtime",
+      "tests": [
+        "apps/cli/tests/mcp_create_worktree.rs"
+      ]
+    },
+    {
+      "id": "K1",
+      "statement": "El corpus de entradas hostiles incluye los casos create-worktree-* y el servidor responde a cada uno como declara su archivo",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-cli --test mcp_security_corpus",
+      "layer": "runtime",
+      "tests": [
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-param-path.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-param-reuse-branch.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-param-seed-copy.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-param-agent.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-param-repo.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-no-arguments.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-branch-number.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-reserved-namespace.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-agent-charset.json",
+        "apps/cli/tests/mcp_corpus/cases/create-worktree-repo-not-enabled.json"
+      ]
+    },
+    {
+      "id": "N1",
+      "statement": "El brazo de producción lanza git solo por UserOp::WorktreeAdd y no contiene remove_dir_all ni sh -c, y la herramienta no construye comandos con shell",
+      "priority": "must",
+      "verify": "test -f crates/core/src/executor/ops/create_worktree.rs && test -f crates/core/src/executor/ops/create_worktree/site.rs && test -f apps/mcp/src/create_worktree.rs && grep -q 'UserOp::WorktreeAdd' crates/core/src/executor/ops/create_worktree.rs && ! grep -rnE 'remove_dir_all|sh -c|Command::new' crates/core/src/executor/ops/create_worktree.rs crates/core/src/executor/ops/create_worktree/site.rs apps/mcp/src/create_worktree.rs",
+      "layer": "static"
+    }
+  ],
+  "constraints": {
+    "deny_paths": [
+      "docs/ARTIFACTS.md",
+      "Cargo.lock",
+      "Cargo.toml",
+      "crates/git/**",
+      "crates/core/src/guardrails/**",
+      "crates/policy/src/guard/**",
+      "crates/api/src/rpc.rs",
+      "crates/api/src/methods/mod.rs",
+      "crates/core/src/client.rs"
+    ],
+    "allow_dependency_changes": false
+  },
+  "budget": {
+    "maxRounds": 3,
+    "verifyTimeoutMs": 900000,
+    "suiteTimeoutMs": 2700000,
+    "maxOutsidePlan": 5
+  },
+  "hops": {
+    "design": {
+      "agent": "main-loop",
+      "model": "sonnet"
+    },
+    "critic": {
+      "agent": "nassa-dev-core:plan-critic",
+      "model": "opus"
+    },
+    "tester": {
+      "agent": "nassa-dev-core:criterion-tester",
+      "model": "sonnet"
+    },
+    "build": {
+      "agent": "nassa-dev-rust:rust-expert",
+      "model": "opus"
+    },
+    "review": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "opus"
+    },
+    "conformance": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "sonnet"
+    }
+  }
+}

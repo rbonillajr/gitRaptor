@@ -243,14 +243,14 @@ graph LR
 **Objetivo.** Los tipos, los textos y las funciones puras que comparten el daemon y `raptor-mcp`. Ninguno se produce todavía.
 
 **Ubicación.**
-- `crates/api/src/catalog.rs` (**MODIFY**): cuatro variantes de `RejectReason`, `CreateWorktreeArgs.reuse_branch` y `.seed_copy`, `pub const COCKPIT_ONLY_CREATE_ARGS` y `pub fn worktree_path_from_template`
+- `crates/api/src/catalog.rs` (**MODIFY**): siete variantes de `RejectReason`, `CreateWorktreeArgs.reuse_branch` y `.seed_copy`, `pub const COCKPIT_ONLY_CREATE_ARGS` y `pub fn worktree_path_from_template`
 - `crates/api/src/worktree_template.rs` (**CREATE**): `PathTemplate`, sus marcadores y su validación (D2)
 - `crates/api/src/lib.rs` (**MODIFY**, una línea `pub mod worktree_template;`)
 - `crates/api/src/timemachine.rs` (**MODIFY**): `OperationRunResult.created`
 - `crates/api/src/methods/operation.rs` (**MODIFY**): `CAP_OPERATION_CREATE_WORKTREE` en `GROUP.capabilities`
-- `crates/api/src/mcp_view.rs` (**MODIFY**): cinco códigos de `McpToolError`, `McpCreateWorktreeView`
+- `crates/api/src/mcp_view.rs` (**MODIFY**): ocho códigos de `McpToolError` (`ALL` de 42), `McpCreateWorktreeView`
 - `crates/api/tests/us_mcp_019_wire.rs` (**CREATE**)
-- `apps/mcp/src/messages.rs` (**MODIFY**): diez brazos de `texts`, la línea `#[path]` del módulo de pruebas
+- `apps/mcp/src/messages.rs` (**MODIFY**): los brazos de `texts` de los ocho rechazos y de `next`, la línea `#[path]` del módulo de pruebas
 - `apps/mcp/src/messages_create_worktree_tests.rs` (**CREATE**)
 
 **Pasos**
@@ -308,7 +308,7 @@ graph LR
 - `main_root`: el padre del directorio común si termina en `.git`; en un repo bare, `None` (precedente: `backend.rs:390-396`). Con `None`, el brazo rechaza con `new-path-refused`.
 - `home`: el mismo home del que se resuelve el perfil. Sin home, una plantilla con `~/` da `new-path-refused`.
 - `template`: local de `repos/<id>/settings.local.json`, si no perfil (T002).
-- `agent_repo_limit`: `worktree.agentRepoLimit` efectivo (T002). `WorktreeSite::agent_worktrees(&self, repo) -> Result<usize, PlanError>` cuenta desde el oplog del repo (D18); `WorktreeSite::free_space_ok(&self, dir: &Path) -> bool` aplica `FreeSpaceFloor` (D18). Un error de lectura del oplog o de `statvfs` cuenta como lleno (fallo cerrado).
+- `Site` lleva además `agent_repo_limit: usize` y `log: Option<crate::daemon::Logger>`; `DaemonSite::new(ProfileDirs, Arc<TmRepos>)`; `free_space_ok` devuelve `false` si `statvfs` falla. El paso lanza el `git` de `CommitEnv` (`with_commit_env`), que es la costura de las pruebas. `agent_repo_limit`: `worktree.agentRepoLimit` efectivo (T002). `WorktreeSite::agent_worktrees(&self, repo) -> Result<usize, PlanError>` cuenta desde el oplog del repo (D18); `WorktreeSite::free_space_ok(&self, dir: &Path) -> bool` aplica `FreeSpaceFloor` (D18). Un error de lectura del oplog o de `statvfs` cuenta como lleno (fallo cerrado).
 - Sin sitio montado (pruebas con su propio catálogo, `attach_site` nunca llamado), el brazo responde `PlanError::NotImplemented`.
 
 - **Depende:** T001, T002
@@ -324,7 +324,10 @@ graph LR
 - `crates/core/src/executor/ops/create_worktree_tests.rs` (**CREATE**)
 - `crates/core/src/executor/ops/mod.rs` (**MODIFY**): `ARMS`, una línea en `plan_op` y otra en `step`
 - `crates/core/src/executor/ops/arms_tests.rs` (**MODIFY**): lo armado pasa a `[Commit, Snapshot, CreateWorktree]` (`arms_tests.rs:46`, `:63`)
-- `crates/core/src/executor/mod.rs` (**MODIFY**): `fn cockpit_only_args` y su llamada en `prepare`, entre `admit` y `OperationArgs::parse` (`executor/mod.rs:594-597`) (D12)
+- `crates/core/src/executor/ops/mod.rs` (**MODIFY**): también `mod create_worktree;` y `#[cfg(test)] mod create_worktree_tests;` (el filtro de las pruebas es `executor::ops::create_worktree_tests::`)
+- `crates/core/src/executor/ops/create_worktree/site_tests.rs` (**CREATE**), cableado desde `site.rs` con `#[cfg(test)] #[path = "site_tests.rs"] mod tests;` (filtro `executor::ops::create_worktree::site::tests`)
+- `crates/core/src/timemachine/protected/scope.rs` (**MODIFY**): `agent_admission` con cuerpo vacío por defecto (D21)
+- `crates/core/src/executor/mod.rs` (**MODIFY**): `fn cockpit_only_args` y su llamada en `prepare`; llamada a `agent_admission` en `Executor::plan` antes de `plan_op` (D21), entre `admit` y `OperationArgs::parse` (`executor/mod.rs:594-597`) (D12)
 - `crates/core/src/executor/cockpit_args_tests.rs` (**CREATE**) y su línea `#[path]`
 
 **Pasos**
@@ -332,12 +335,12 @@ graph LR
 1.5. **Regla de capa (D12)**, en `Executor::prepare`, después de `admit` y antes de `OperationArgs::parse`: `cockpit_only_args(op, &params.args, layer, caller.mcp) -> Result<(), RejectReason>`. Si `op == CreateWorktree`, alguna clave de `COCKPIT_ONLY_CREATE_ARGS` **está presente** en `args` (con cualquier valor, también `false` o `null`) y (`layer != Layer::Cockpit` **o** `caller.mcp`) → `RejectReason::NotAvailableForLayer` (`-32014`, `data.reason: "not-available-for-layer"`). Va antes de `parse` para que el perfil `mcp` reciba este motivo y no un `invalid-params` del esquema estrecho. Bajo el cerrojo, un cambio de capa ya da `state-changed` (la capa entra en la huella).
    - ⛔4.3 Ningún argumento de la capa `cockpit` llega a `plan_op` desde la capa `mcp` ni desde una conexión con perfil `mcp`.
 2. `plan_op(args, repo, facts, site)`, en este orden, cada fallo con su motivo:
-   1. `args.path` es `Some` → si los brazos de prueba están pedidos, se delega en `test_arms::plan_op` (las pruebas de proceso de hoy siguen igual); si no, la ruta explícita de DS-US-CKP-018 T002 (§ Enmienda 2026-10-28). Si CKP-018 no ha entrado, `PlanError::NotImplemented("US-CKP-018")`.
-   1b. `args.reuse_branch || args.seed_copy` → `PlanError::NotImplemented("US-WTL-001")` hasta que DS-US-WTL-001 T007 los sirva. Con los dos en `false`, el plan sigue como si no estuvieran.
+   1. `args.path` es `Some` → si los brazos de prueba están pedidos, se delega en `test_arms::plan_op` (las pruebas de proceso de hoy siguen igual); si no, la ruta explícita de DS-US-CKP-018 T002 (§ Enmienda 2026-10-28). Si CKP-018 no ha entrado, `PlanError::NotImplemented` (el cable responde `entry(op).owner`, US-CKP-018).
+   1b. `args.reuse_branch || args.seed_copy` → `PlanError::NotImplemented` (el cable responde `entry(op).owner`, US-CKP-018) hasta que DS-US-WTL-001 T007 los sirva. Con los dos en `false`, el plan sigue como si no estuvieran.
    2. `site.base` es `None` → `BaseUnconfirmed`.
    3. Se resuelve `refs/heads/<base>` en el directorio común con `RepoReader`. Si no existe → `BaseMissing` (D11). Nunca se parte de `refs/remotes/*/<base>` ni se hace un fetch (BR-MCP-CONS-002).
-   3b. **Solo para un agente** (capa `mcp` **o** `Caller.mcp`), D18, H-01: (i) **suelo de espacio libre** de SEC-TMC-12 (máx(5 GiB, 5 %) del volumen) medido en el padre existente de la ruta nueva con `crate::timemachine::continuous::FreeSpaceFloor` (el mismo que usa la captura, `daemon/mod.rs:819-820`) → si queda por debajo, `NoFreeSpace`; (ii) **techo durable por repo**: `site.agent_worktrees(repo)` cuenta en el oplog las entradas `create-worktree` terminadas de un solicitante agente cuya ref del ámbito (`refs/heads/<rama>`) sigue sacada en algún worktree (lista de `gix`); si llega a `worktree.agentRepoLimit` → `RepoWorktreeLimit`. Se cuenta desde el oplog, así que un reinicio del daemon no lo pone a cero. Las dos comprobaciones se repiten bajo el cerrojo con el plan rehecho.
-   4. La rama pedida choca con una rama local → `BranchExists`. Choca si es igual, si solo difiere en mayúsculas (ASCII) o si una de las dos es un prefijo de carpeta de la otra (`feat` frente a `feat/pagos`) (D4). **Antes, solo para un agente** (capa `mcp` o `Caller.mcp`): `catalog::check_agent_branch` (D17, M-01, L-02) → `InvalidBranch` si la rama está en el espacio de nombres reservado `gitraptor/` (igual a `gitraptor` o con prefijo de carpeta `gitraptor/`, sin distinguir mayúsculas ASCII, con la misma regla de prefijo de D4) o tiene algún carácter fuera de `[A-Za-z0-9._/-]`.
+   3b. **Solo para un agente, en `agent_admission` y no en `plan_op` (D21)** (capa `mcp` **o** `Caller.mcp`), D18, H-01: (i) **suelo de espacio libre** de SEC-TMC-12 (máx(5 GiB, 5 %) del volumen) medido en el padre existente de la ruta nueva con `crate::timemachine::continuous::FreeSpaceFloor` (el mismo que usa la captura, `daemon/mod.rs:819-820`) → si queda por debajo, `NoFreeSpace`; (ii) **techo durable por repo**: `site.agent_worktrees(repo)` cuenta en el oplog las entradas `create-worktree` terminadas de un solicitante agente cuya ref del ámbito (`refs/heads/<rama>`) sigue sacada en algún worktree (lista de `gix`); si llega a `worktree.agentRepoLimit` → `RepoWorktreeLimit`. Se cuenta desde el oplog, así que un reinicio del daemon no lo pone a cero. Las dos comprobaciones se repiten bajo el cerrojo con el plan rehecho.
+   4. La rama pedida choca con una rama local → `BranchExists`. Choca si es igual, si solo difiere en mayúsculas (ASCII) o si una de las dos es un prefijo de carpeta de la otra (`feat` frente a `feat/pagos`) (D4). **Antes, solo para un agente, en `agent_admission` (D21)**: `catalog::check_agent_branch` (D17, M-01, L-02) → `InvalidBranch` si la rama está en el espacio de nombres reservado `gitraptor/` (igual a `gitraptor` o con prefijo de carpeta `gitraptor/`, sin distinguir mayúsculas ASCII, con la misma regla de prefijo de D4) o tiene algún carácter fuera de `[A-Za-z0-9._/-]`.
    5. `sanitized_branch` y `worktree_path_from_template(site.template, {home, parent: main_root.parent, repo: main_root.file_name, branch})`. Un fallo → `NewPathRefused`.
    6. `check_new_worktree_path(&ruta, &site.protected)`: `Exists` → `NewPathExists`; cualquier otro → `NewPathRefused`.
    7. `OpPlan { expected: {"path": <canónica>, "base_oid": <oid>}, warnings: [], affected: Nobody, other_session: false, governed: Some(PlanShape::CreateWorktree { branch: "refs/heads/<rama>", at: <oid de la base> }) }`. La ruta y el oid entran en la huella.
@@ -389,7 +392,8 @@ graph LR
 **Ubicación.**
 - `apps/mcp/src/create_worktree.rs` (**CREATE**): esquema, descripción, `branch_argument`, `check_branch`, `view`, `call`
 - `apps/mcp/src/create_worktree_tests.rs` (**CREATE**)
-- `apps/mcp/src/engine.rs` (**MODIFY**): `prepare_and_run(op, args)`, genérico, y cuatro filas en `rejected_refusal`
+- `apps/mcp/src/engine.rs` (**MODIFY**): `prepare_and_run(op, args)`, genérico, ocho filas en `rejected_refusal` y `#[cfg(test)] #[path = "engine_create_worktree_tests.rs"] mod create_worktree_tests;`
+- `apps/mcp/src/engine_create_worktree_tests.rs` (**CREATE**)
 - `apps/mcp/src/server.rs` (**MODIFY**): una entrada en `list_tools` y un brazo en `call_tool`
 - `apps/mcp/src/main.rs` (**MODIFY**, una línea `mod create_worktree;`)
 
@@ -443,7 +447,7 @@ graph LR
  No se edita `docs/ARTIFACTS.md`.
 
 **Reglas**
-- Historia: `status: implemented` si los cinco escenarios pasan en macOS. Las pruebas de Linux y Windows quedan pendientes de la etapa multiplataforma (G1). En Requisitos Técnicos, el enlace a esta spec.
+- Historia: `status: implemented` si los escenarios de la historia pasan en macOS. Las pruebas de Linux y Windows quedan pendientes de la etapa multiplataforma (G1). En Requisitos Técnicos, el enlace a esta spec.
 - `new_path.rs:7`: "The template that builds the path is US-CKP-018's" pasa a "built by `worktree_path_from_template`" (comentario de código, en el PR de T004).
 
 - **Depende:** T007
@@ -479,9 +483,10 @@ crates/core/src/executor/ops/create_worktree/site.rs   ← CREATE
 crates/core/src/executor/ops/create_worktree_tests.rs  ← CREATE
 crates/core/src/executor/ops/mod.rs                    ← MODIFY  ARMS, despacho, prueba
 crates/core/src/executor/ops/arms_tests.rs             ← MODIFY
-crates/core/src/executor/mod.rs                        ← MODIFY  cockpit_only_args en prepare (D12)
+crates/core/src/executor/mod.rs                        ← MODIFY  cockpit_only_args en prepare (D12); agent_admission y el rechazo de perfil mcp sin atribuir en Executor::plan (D21)
+crates/core/src/timemachine/protected/scope.rs         ← MODIFY  ProtectedBackend::agent_admission, con reenvío en DaemonBackend (D21)
 crates/core/src/executor/cockpit_args_tests.rs         ← CREATE
-crates/core/src/timemachine/protected/backend.rs       ← MODIFY  OperationCatalog::attach_site
+crates/core/src/timemachine/protected/backend.rs       ← MODIFY  OperationCatalog::attach_site y agent_admission
 crates/core/src/daemon/serve.rs                        ← MODIFY  una llamada a attach_site
 # Tramo D — resultado de run (T005)
 crates/core/src/timemachine/protected/mod.rs      ← MODIFY  StepOutput.created_worktree
@@ -637,11 +642,11 @@ pub fn prepare_and_run(&self, op: OperationId, args: serde_json::Map<String, Val
 
 | Superficie | Cambio | Quién lo recibe |
 |---|---|---|
-| Canal, `operation.prepare` de `create-worktree` sin `path` | Antes: `-32004 not-implemented`. Ahora, un plan; o `-32014` con `data.reason` `base-unconfirmed`, `base-missing`, `branch-exists`, `new-path-exists` o `new-path-refused` | Toda conexión. Con `path`, la ruta explícita de DS-US-CKP-018 (o `not-implemented` hasta que entre), salvo con los brazos de prueba |
-| Canal, `operation.prepare` de `create-worktree` con `path`, `reuse_branch` o `seed_copy` | `-32014` `not-available-for-layer` para la capa `mcp` y para toda conexión con perfil `mcp` (D12). Con capa `cockpit`: `reuse_branch`/`seed_copy` en `true` → `-32004 not-implemented` (`implemented_by: US-WTL-001`) hasta DS-US-WTL-001 T007 | Agentes por cualquier puerta; la CLI y la TUI del desarrollador |
+| Canal, `operation.prepare` de `create-worktree` sin `path` | Antes: `-32004 not-implemented`. Ahora, un plan; o `-32014` con `data.reason` `base-unconfirmed`, `base-missing`, `branch-exists`, `new-path-exists`, `new-path-refused`, `invalid-branch`, `no-free-space` o `repo-worktree-limit` | Toda conexión. Con `path`, la ruta explícita de DS-US-CKP-018 (o `not-implemented` hasta que entre), salvo con los brazos de prueba |
+| Canal, `operation.prepare` de `create-worktree` con `path`, `reuse_branch` o `seed_copy` | `-32014` `not-available-for-layer` para la capa `mcp` y para toda conexión con perfil `mcp` (D12). Con capa `cockpit`: `reuse_branch`/`seed_copy` en `true` → `-32004 not-implemented` (`implemented_by: US-CKP-018`, el `owner` del catálogo; D21) hasta DS-US-WTL-001 T007 | Agentes por cualquier puerta; la CLI y la TUI del desarrollador |
 | Canal, `operation.run` | `created { path, branch }` en el resultado, solo con `operation.create-worktree` | `raptor-mcp`, y la TUI cuando entre US-CKP-018 |
 | Capacidad | `operation.create-worktree` en el `GROUP` de `operation` | Clientes del repo que la piden en `connection.accept` |
-| Herramienta MCP | `create_worktree {branch}`, cinco códigos de rechazo nuevos | El agente |
+| Herramienta MCP | `create_worktree {branch}`, ocho códigos de rechazo nuevos | El agente |
 
 ### Forma del error y del cuerpo de respuesta
 
@@ -793,7 +798,7 @@ Pruebas de TOCTOU (T004, `create_worktree_tests.rs`, Unix):
   4. Después de `git`: misma carpeta (`dev`, `inode`) y `.git` regular que apunta a `<común>/worktrees/`.
   - **Riesgo residual (bajo)**: entre 3 y 4, solo un proceso del mismo uid puede cambiar la carpeta, porque el padre no es escribible por nadie más. Ese proceso (por ejemplo, el propio agente con su shell) ya puede escribir donde le dejaría Git, así que no gana privilegio. La verificación posterior lo detecta y no borra nada. En Windows no hay comprobación del padre todavía (G1).
 - **Respuestas**: la ruta y la rama viajan como `{"untrusted": …}` con el saneamiento de L-03. Los rechazos no llevan `params`, ni la rama, ni la plantilla, ni la raíz protegida con la que chocó.
-- **Logs (L-01, D19)**: cada línea de `create-worktree` (preparar, ejecutar, rechazar) guarda `operation_id` (o `plan_id` si no hay operación) y el motivo, de vocabulario cerrado. La rama y la ruta **nunca** van en claro: se registran como `branch_sha` y `path_sha`, los 12 primeros hex del SHA-256 del texto exacto, que sirven para correlacionar sin publicar el nombre. Prueba: `create_worktree_tests::logs_carry_ids_and_hashes_never_branch_or_path` (logger de captura; una rama con `\n`, un carácter bidi y una ruta con el home: ninguna línea los contiene y cada una trae `operation_id` y motivo).
+- **Logs (L-01, D19)**: cada línea del **paso** de `create-worktree` guarda `operation_id` y el motivo; un rechazo de `plan_op` guarda solo el motivo y `branch_sha`, porque en ese punto no existe ni `operation_id` ni `plan_id` (D21), de vocabulario cerrado. La rama y la ruta **nunca** van en claro: se registran como `branch_sha` y `path_sha`, los 12 primeros hex del SHA-256 del texto exacto, que sirven para correlacionar sin publicar el nombre. Prueba: `create_worktree_tests::logs_carry_ids_and_hashes_never_branch_or_path` (logger de captura; una rama con `\n`, un carácter bidi y una ruta con el home: ninguna línea los contiene y cada una trae `operation_id` y motivo).
 - **Rama de un agente (D17, D20)**: espacio de nombres `gitraptor/` reservado y caracteres `[A-Za-z0-9._/-]`, en `raptor-mcp` y en el daemon.
 - **Fallo de `git` tras `-b` (L-02, D20)**: `git worktree add -b` puede crear la rama y fallar después en el checkout. El paso no borra la rama (NFR-01: nunca se borra lo que pudo recibir trabajo, ⛔4.2), la operación queda `interrupted` con su previo, y el siguiente intento con el mismo nombre recibe `branch-exists`. El desarrollador la borra o la reutiliza desde la capa `cockpit`.
 - **Hooks**: `git worktree add` dispara `post-checkout` y los hooks de Guardrails. Corren sin stdin ni terminal y heredan la decisión del plan (TS-CKP-003).
@@ -814,7 +819,7 @@ Corre `/security-review --scope devspec docs/requirements/features/mcp/dev-specs
 | Rama base del equipo | US-GRD-014 | Se lee por `confirmed_team_baseline`, que esa historia alimenta |
 | `running` con id para una creación que dura más de 30 s | US-MCP-017 | `outcome-unknown` pasado `run`, como `snapshot` |
 | Registrar o lanzar el agente en el worktree nuevo | Nunca por MCP (BR-MCP-ELIG-004, BRD § 6.4 enmienda 2026-11-10). Lanzar a petición del humano es US-WTL-013, comando reservado (ADR-GRD-007, Enmienda 2026-11-10) | `the_step_only_runs_git_worktree_add`; corpus `create-worktree-param-agent` |
-| Comportamiento de `reuse_branch` y `seed_copy` (reutilizar, semilla, copia) | US-WTL-001 (DS-US-WTL-001 T007) | Con `true` y capa `cockpit`, `NotImplemented("US-WTL-001")` (`create_worktree_tests::cockpit_seed_args_are_us_wtl_001s`) |
+| Comportamiento de `reuse_branch` y `seed_copy` (reutilizar, semilla, copia) | US-WTL-001 (DS-US-WTL-001 T007) | Con `true` y capa `cockpit`, `NotImplemented` (`implemented_by` US-CKP-018; `create_worktree_tests::cockpit_seed_args_are_us_wtl_001s`) |
 | Construir el tope de worktrees por agente | Historia nueva que abre el PO (D14, G9); condición de salida de M3 | Esta spec no cuenta worktrees por solicitante; sí el techo por repo (D18) |
 | Riesgo previo de la resolución del solicitante (I-02) | TS-GRP-010, US-MCP-007 | Esta spec no toca `channel/requester.rs` |
 
@@ -844,7 +849,7 @@ Todas son **Decisión del orquestador (2026-11-21), validada por Arquitecto**. N
 
 | # | Decisión | Enmienda (T008) | Alternativas descartadas |
 |---|---|---|---|
-| D12 | **Argumentos de la capa `cockpit`.** `CreateWorktreeArgs` gana `reuse_branch` y `seed_copy` (`bool`, `false` por defecto); `McpCreateWorktreeArgs` no cambia (solo `branch`). Tres cercas, en este orden: (1) **herramienta** `create_worktree`: su esquema solo tiene `branch`, así que `path`, `reuse_branch` o `seed_copy` dan `-32602 invalid-params` sin llamar al daemon; (2) **canal**: `cockpit_only_args` en `Executor::prepare`, después de `admit` y antes de `parse`, rechaza con `not-available-for-layer` cualquiera de las tres claves **presente** (con cualquier valor) si la capa no es `cockpit` **o** la conexión tiene perfil `mcp` (`Caller.mcp`, TS-GRP-010); (3) **esquema estrecho**: `OperationArgs::parse` con `mcp = true` sigue usando `McpCreateWorktreeArgs` (`deny_unknown_fields`). Con capa `cockpit` y sin perfil `mcp`, `reuse_branch` o `seed_copy` en `true` dan `NotImplemented("US-WTL-001")` hasta DS-US-WTL-001 T007. La misma función sirve la regla de `path` de DS-US-CKP-018 C3, que pasa de "`Executor::plan` antes de `plan_op`" a este punto | ADR-CKP-002 § 12 (argumentos por capa de `create-worktree`); DS-US-CKP-018 C3 y DS-US-WTL-001 T007 paso 1 (punto de la regla, ya aplicado en esas DS el 2026-11-21) | Comprobar la capa en `Executor::plan`, como decía C3: con perfil `mcp`, `parse` corre antes y el agente recibe `invalid-params` en lugar del motivo que pide la historia («no disponible para un agente»). Rechazar solo los valores `true`: la regla depende del valor y no de la forma; una clave que la capa no tiene se rechaza igual. Dejar los campos a US-WTL-001: la regla de capa quedaría en otra DS y el primer cliente de la capa `cockpit` que entre los añadiría sin la regla |
+| D12 | **Argumentos de la capa `cockpit`.** `CreateWorktreeArgs` gana `reuse_branch` y `seed_copy` (`bool`, `false` por defecto); `McpCreateWorktreeArgs` no cambia (solo `branch`). Tres cercas, en este orden: (1) **herramienta** `create_worktree`: su esquema solo tiene `branch`, así que `path`, `reuse_branch` o `seed_copy` dan `-32602 invalid-params` sin llamar al daemon; (2) **canal**: `cockpit_only_args` en `Executor::prepare`, después de `admit` y antes de `parse`, rechaza con `not-available-for-layer` cualquiera de las tres claves **presente** (con cualquier valor) si la capa no es `cockpit` **o** la conexión tiene perfil `mcp` (`Caller.mcp`, TS-GRP-010); (3) **esquema estrecho**: `OperationArgs::parse` con `mcp = true` sigue usando `McpCreateWorktreeArgs` (`deny_unknown_fields`). Con capa `cockpit` y sin perfil `mcp`, `reuse_branch` o `seed_copy` en `true` dan `NotImplemented` (D21) hasta DS-US-WTL-001 T007. La misma función sirve la regla de `path` de DS-US-CKP-018 C3, que pasa de "`Executor::plan` antes de `plan_op`" a este punto | ADR-CKP-002 § 12 (argumentos por capa de `create-worktree`); DS-US-CKP-018 C3 y DS-US-WTL-001 T007 paso 1 (punto de la regla, ya aplicado en esas DS el 2026-11-21) | Comprobar la capa en `Executor::plan`, como decía C3: con perfil `mcp`, `parse` corre antes y el agente recibe `invalid-params` en lugar del motivo que pide la historia («no disponible para un agente»). Rechazar solo los valores `true`: la regla depende del valor y no de la forma; una clave que la capa no tiene se rechaza igual. Dejar los campos a US-WTL-001: la regla de capa quedaría en otra DS y el primer cliente de la capa `cockpit` que entre los añadiría sin la regla |
 | D13 | **Crear un worktree por MCP nunca lanza ni registra un agente** (BRD § 6.4, enmienda 0.10 del 2026-11-10; ADR-GRD-007, Enmienda 2026-11-10). Ni la herramienta ni el canal tienen un argumento para eso (una clave `agent` es `invalid-params` en la herramienta y desconocida en el canal). El paso solo lanza `git worktree add -b`. Lanzar un agente a petición del humano es US-WTL-013, comando reservado: un agente que lo pide por la CLI recibe `reserved-refused` (`-32003`, `crates/api/src/rpc.rs:33`) | — (las enmiendas ya están aplicadas) | — |
 | D14 | **Tope de worktrees por agente: decidido, no construido aquí.** No existía en ninguna regla ni Dev Spec. Contrato para la historia que lo construye (US-GRP-024, ready, M3): clave `worktree.agentLimit` (entero de 1 a 64, **8 por defecto**), leída del perfil o de la local personal e ignorada con diagnóstico en la del equipo (como `cockpit.worktreePathTemplate`). Cuenta los worktrees **que existen ahora** en el repo y cuya entrada `create-worktree` del oplog tiene la misma **clave del solicitante de los cubos** (`RequesterKey`, `crates/core/src/channel/limits.rs:24`; ADR-MCP-001 § 6, D9: sesión del agente, también para la CLI que lanza y para los descendientes del ejecutor, y una clave compartida para los sin atribuir), no solo el `session_id`. Se comprueba en `plan_op` para la capa `mcp` **o** el perfil `mcp`, al preparar y otra vez bajo el cerrojo. **Revisión de seguridad H-01 (Decisión del orquestador (2026-11-21), validada por Arquitecto/Seguridad)**: condición de salida de M3 (G9); prueba de contrato de esa historia: `the_agent_limit_counts_by_requester_key_across_cli_and_mcp` (mismo agente por `raptor-mcp` y por su CLI suma en un solo contador). Rechazo: motivo del canal `worktree-limit` (`-32014`, sin `data` más allá de `reason`) y código MCP `worktree-limit`, sin `params`: `message` es «Esta sesión ya creó el máximo de worktrees permitido en este repo.» / en «This session already created the maximum number of worktrees allowed in this repo.»; `action` es «Pide al desarrollador que borre alguno o que suba `worktree.agentLimit`.» / en «Ask the developer to remove one or raise `worktree.agentLimit`.» | BR-MCP-ELIG-004 (cuando el PO abra la historia) | Construirlo aquí: la ficha lo deja fuera del alcance. Un tope por ventana de tiempo, como el de `snapshot`: lo que se agota es el disco y la flota, no el ritmo, que ya limita el cubo de escrituras. Contar todas las ramas del agente: una rama sin worktree no ocupa disco |
 | D15 | **Allowlist (confirmada).** `create-worktree` por MCP o con perfil `mcp` exige el repo en la allowlist, por el ámbito del canal que autoriza (`auth_channel` = `mcp`, `conn.rs:3965`; TS-GRP-010 D12), también desde la CLI de un agente. El worktree nuevo pertenece al mismo repo, así que crearlo no cambia la allowlist ni añade una entrada | — | Comprobar la allowlist dentro del brazo: duplica la regla del canal |
@@ -930,3 +935,17 @@ El PO edita las fichas; esta spec no las toca.
 | G6 | El previo garantizado del ejecutor se toma siempre, sea cual sea la clase de la operación (`protected/mod.rs:567-571`). Responde a la pregunta del encargo: US-GRD-017 exige el previo a las operaciones destructivas en la capa de hooks, y `create-worktree` no es destructiva, pero sin previo tampoco corre. El previo cubre el worktree del llamante y la ref nueva | Ninguna | — |
 | G7 | `check_new_branch` (`catalog.rs:595`) ya cubre las ocho filas de Ejemplos del esquema 2 de la historia. El tope es de 200 bytes, no de caracteres: un nombre con multibyte llega antes al tope. El `maxLength: 200` del esquema es declarativo y cuenta caracteres, como el `maxLength` de la etiqueta de `snapshot` | Ninguna | — |
 | G8 | Revisado el 2026-11-21: US-MCP-009 entró sin un `prepare_and_run` genérico; D9 lo crea aquí solo para `create_worktree`. Los puntos calientes de § Estructura de ficheros siguen siendo tablas compartidas con las escrituras que entren a la vez | Rebase del segundo en entrar | Orquestador |
+
+## Decisiones del orquestador (2026-12-02), validadas por el Arquitecto y el critic del plan
+
+| # | Decisión | Por qué |
+|---|---|---|
+| D21 | **Capa y solicitante llegan al brazo por `agent_admission`.** El brazo no conoce la capa. Las comprobaciones solo para agentes (suelo de espacio, techo por repo, `check_agent_branch`) las llama `Executor::plan` cuando `layer == Layer::Mcp` o `caller.mcp`, antes de `plan_op`, mediante `OperationCatalog::agent_admission(operation, args, repo) -> Result<(), RejectReason>` (cuerpo vacío por defecto en `OperationCatalog` y `ProtectedBackend`; solo lo implementa el brazo `create-worktree`, que lee el sitio). Bajo el cerrojo el rechazo llega como `state-changed` (G5). La capa `cockpit` sin perfil `mcp` no pasa por ahí y puede crear `gitraptor/seed`. La firma de `plan_op` no cambia. `PlanError::NotImplemented` no lleva datos: el cable responde `entry(op).owner` (US-CKP-018) para `path`, `reuse_branch` y `seed_copy` en capa `cockpit` (transitorio hasta DS-US-WTL-001 T007). Un llamante con perfil `mcp` y sin atribuir recibe `UnattributedWithoutCockpit` y no se crea nada (D14 de DS-US-GRP-024) | Hallazgos PC-2, PC-8 y PC-3 del critic, ronda 1. Alternativa descartada: ampliar `RepoFacts` o la firma de `plan_op` (obliga a cambiar todo catálogo de prueba, D3) |
+
+```rust
+// OperationCatalog (backend.rs) y ProtectedBackend (scope.rs); el backend de producción lo reenvía
+fn agent_admission(&self, operation: OperationId, args: &OperationArgs, repo: &RepoHandle)
+    -> Result<(), RejectReason> { let _ = (operation, args, repo); Ok(()) }
+```
+
+**D21, precisiones (ronda 2 del critic).** (a) `Executor::plan` gana el parámetro `caller_mcp: bool` (en `run` sale de `plan.caller`). (b) El rechazo `UnattributedWithoutCockpit` de un llamante con perfil `mcp` y sin atribuir ocurre en `Executor::plan`, solo para `create-worktree`, después de `cockpit_only_args`; no se toca `admit`, así que `commit` y `snapshot` no cambian y `cockpit_args_tests` sigue midiendo `not-available-for-layer` para (capa `cockpit`, perfil `mcp`, sin atribuir) en la función pura. (c) Solo el paso registra con `operation_id`; un rechazo de plan registra el motivo y `branch_sha`. (d) La prueba `a_path_that_appears_before_the_step_stops_it_before_git` hace aparecer la carpeta dentro del cierre `engine_mark` de `RunEnv`, después del plan rehecho bajo el cerrojo y antes del paso, para medir la comprobación del paso 3.1 y no la del plan.
