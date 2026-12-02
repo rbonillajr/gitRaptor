@@ -12,3 +12,7 @@ pub use model::{
     Engine, Level, Observation, Operation, Permissions, Policies, PowerSaving, Settings,
     TimeMachine, WatchBackend, Watcher,
 };
+
+#[cfg(test)]
+#[path = "cockpit_tests.rs"]
+mod cockpit_tests;
