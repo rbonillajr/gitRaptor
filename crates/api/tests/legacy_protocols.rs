@@ -122,6 +122,8 @@ const AFTER_FREEZE_FULL: &[&str] = &[
     "diff.between",
     "diff.index",
     "graph.lanes",
+    "refs.list",
+    "log.page",
 ];
 const AFTER_FREEZE_MCP: &[&str] = &["mcp.status", "mcp.conflicts", "connection.desktop"];
 

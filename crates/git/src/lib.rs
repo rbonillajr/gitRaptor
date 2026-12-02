@@ -19,6 +19,7 @@
 //! the cockpit, without filters: only gitoxide, bytes, and no link is followed. [`lane`] lists the
 //! commits of a branch over the base, for the graph.
 
+pub mod branches;
 mod capture;
 mod changed_paths;
 pub mod cli;
@@ -29,6 +30,7 @@ mod guard_changes;
 mod guard_paths;
 mod guard_read;
 pub mod guard_write;
+pub mod history;
 mod invoke;
 pub mod lane;
 pub mod paths;

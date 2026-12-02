@@ -246,6 +246,7 @@ pub(crate) fn accept(ctx: &Arc<ServerCtx>, stream: Stream) {
                 desktop: None,
                 narrowed: false,
                 queries: super::query::QueryTable::default(),
+                log_cursors: Arc::default(),
             };
             conn.serve(reader_stream);
             // The connection is closing: its queries stop before the pool's one thread is held.
@@ -443,6 +444,8 @@ struct Connection<'a> {
     narrowed: bool,
     /// The on-demand queries of this connection that are in flight (N8).
     queries: super::query::QueryTable,
+    /// The cursors of `log.page` of this connection (TS-CKP-007).
+    log_cursors: Arc<std::sync::Mutex<super::history::cursor::LogCursors>>,
 }
 
 /// What a handled request leads to.
@@ -1063,6 +1066,24 @@ impl Connection<'_> {
                 if let Err(error) =
                     super::graph::start(self.ctx, &self.queries, &self.outbox, request)
                 {
+                    self.reply::<()>(&request.id, Err(error));
+                }
+            }
+            methods::REFS_LIST => {
+                if let Err(error) =
+                    super::refs::start(self.ctx, &self.queries, &self.outbox, request)
+                {
+                    self.reply::<()>(&request.id, Err(error));
+                }
+            }
+            methods::LOG_PAGE => {
+                if let Err(error) = super::history::start(
+                    self.ctx,
+                    &self.queries,
+                    &self.log_cursors,
+                    &self.outbox,
+                    request,
+                ) {
                     self.reply::<()>(&request.id, Err(error));
                 }
             }
