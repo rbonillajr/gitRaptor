@@ -228,6 +228,10 @@ mod arms_tests;
 mod create_worktree_tests;
 
 #[cfg(test)]
+#[path = "create_worktree_ancestor_tests.rs"]
+mod create_worktree_ancestor_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
