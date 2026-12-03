@@ -659,10 +659,64 @@ fn the_step_only_runs_git_worktree_add() {
         tail.windows(wanted.len()).any(|w| w == wanted),
         "the argv carries `worktree add -b <branch> <path> <base oid>`: {argv:?}"
     );
-    for forbidden in ["-B", "sh", "-c", "--force", "-f", "--detach"] {
+    assert!(
+        !tail.contains(&"sh"),
+        "`sh` must not be in the argv: {argv:?}"
+    );
+    // Amended with the coordinator's approval (2026-12-03): the mandatory executor
+    // (`UserOp::WorktreeAdd`) always puts its hardening `-c` pairs before the subcommand. Before
+    // `worktree` only those exact pairs (and the repo's `--git-dir`/`--work-tree`) may appear,
+    // none carrying the branch; from `worktree add` on, no `-c` and no forcing flag.
+    const HARDENING: &[&str] = &[
+        "core.fsmonitor=false",
+        "core.pager=cat",
+        "credential.helper=",
+        "submodule.recurse=false",
+        "core.useReplaceRefs=false",
+        "gc.auto=0",
+        "maintenance.auto=false",
+        "rebase.updateRefs=false",
+        "rebase.autoStash=false",
+        "rebase.autoSquash=false",
+        "color.ui=false",
+        "trace2.normalTarget=",
+        "trace2.eventTarget=",
+        "trace2.perfTarget=",
+        "protocol.allow=never",
+    ];
+    const EDITOR_KEYS: &[&str] = &["core.editor=", "sequence.editor="];
+    let sub = tail
+        .iter()
+        .position(|w| *w == "worktree")
+        .expect("the argv has the worktree subcommand");
+    let mut i = 0;
+    while i < sub {
+        let word = tail[i];
+        if word == "-c" {
+            let pair = tail.get(i + 1).copied().unwrap_or_default();
+            let allowed =
+                HARDENING.contains(&pair) || EDITOR_KEYS.iter().any(|k| pair.starts_with(k));
+            assert!(
+                allowed && !pair.contains("feat/pagos") && !pair.contains("pagos"),
+                "`-c {pair}` is not a hardening pair of the executor: {argv:?}"
+            );
+            i += 2;
+        } else {
+            assert!(
+                word.starts_with("--git-dir=") || word.starts_with("--work-tree="),
+                "`{word}` before the subcommand is not the executor's: {argv:?}"
+            );
+            assert!(
+                !word.contains("pagos"),
+                "the branch reaches the argv before the subcommand: {argv:?}"
+            );
+            i += 1;
+        }
+    }
+    for forbidden in ["-B", "-c", "--force", "-f", "--detach"] {
         assert!(
-            !tail.contains(&forbidden),
-            "`{forbidden}` must not be in the argv: {argv:?}"
+            !tail[sub..].contains(&forbidden),
+            "`{forbidden}` must not follow `worktree add`: {argv:?}"
         );
     }
 }
