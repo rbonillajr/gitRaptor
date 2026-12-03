@@ -5,7 +5,7 @@ import type { EngineMessage } from "./engine-types";
  * The closed list of IPC commands of the backend and their types. Must equal
  * `src-tauri/commands.json` (D4); `commands.test.ts` checks it.
  */
-export const COMMANDS = ["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks"] as const;
+export const COMMANDS = ["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add"] as const;
 
 export type CommandName = (typeof COMMANDS)[number];
 
@@ -29,4 +29,11 @@ export interface Commands {
    * `guardBlocks` or `guardBlocksUnavailable`. The path never leaves the backend.
    */
   guard_blocks: { params: { repoId: string }; result: Record<string, never> };
+  /**
+   * Opens the backend's native folder picker (no `candidateId`) or resolves a discovered repo by its opaque id. The
+   * answer arrives as `repoTarget` or `repoTargetNone`. No path ever travels from the webview.
+   */
+  repo_pick: { params: { candidateId?: string }; result: Record<string, never> };
+  /** Adds the pending target (one use); the outcome arrives as `repoAddResult`. Only offered in `os-factor` mode. */
+  repo_add: { params: { targetId: string }; result: Record<string, never> };
 }

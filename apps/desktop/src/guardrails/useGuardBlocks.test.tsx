@@ -20,7 +20,7 @@ const visibility = (state: "visible" | "hidden") => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
 };
-const LIVE_SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true } as const;
+const LIVE_SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" } as const;
 
 function mount() {
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

@@ -155,7 +155,7 @@ describe("B1 empty shell", () => {
 // D3-CENTER (DS-US-DSK-003 T007): the window mounts EngineBand and EngineCenter, fed by `useEngine` from the engine
 // store and the query cache. The engine modules are imported inside the tests so the B1 tests above stay independent.
 describe("D3-CENTER engine states in the window", () => {
-  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true };
+  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" as const };
   const global = (state: "waiting-for-git" | "no-repos" | "observing") => ({
     engine: { state, gitVersion: state === "waiting-for-git" ? null : "2.45.1" },
     daemon: { version: "0.1.0", protocol: 9 },
@@ -221,7 +221,7 @@ describe("D3-CENTER engine states in the window", () => {
 // D4-SHELL (DS-US-DSK-004 T005): the sidebar holds the RepoTree, the centre holds the FleetView of the open repo
 // (skeletons with aria-busy until the repo snapshot is in), and choosing a repo in the tree opens it.
 describe("D4 fleet shell", () => {
-  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true };
+  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" as const };
   let invoked: { cmd: string; args: unknown }[] = [];
   const repoRow = (repoId: string, name: string) => ({
     repoId,
@@ -313,7 +313,7 @@ describe("D4 fleet shell", () => {
 // D8-DETAILVIEW (DS-US-DSK-008 D18): Esc acts on one layer per press; an Esc a layer already consumed never reaches
 // the shell's onEscape.
 describe("D8 Esc by layers", () => {
-  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true };
+  const SESSION = { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" as const };
   const CONFLICT = {
     pairId: "c1",
     rev: 4,

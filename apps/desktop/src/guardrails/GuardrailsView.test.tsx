@@ -85,7 +85,7 @@ beforeEach(async () => {
     conn: { kind: "live" },
     staleSinceMs: null,
     resync: null,
-    session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true },
+    session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" },
   });
   useUiStore.setState({ selectedRepoId: "tienda", center: { view: "guardrails" } });
   mockIPC(() => ({}));

@@ -336,7 +336,7 @@ describe("D4-FRESH fleet delta marks", () => {
     render(<App />);
     await waitFor(() => expect(channel, "App must call engine_watch with a Channel").toBeDefined());
     await send(
-      { type: "session", daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true },
+      { type: "session", daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" },
       { type: "global", engine: { state: "observing", gitVersion: "2.45.1" }, daemon: { version: "0.1.0", protocol: 9 }, autostart: "unknown", repos: [row] },
       { type: "conn", state: { kind: "live" }, staleSinceMs: null, resync: null },
     );

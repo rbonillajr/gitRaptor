@@ -4,6 +4,7 @@
  */
 export const engineKeys = {
   global: ["engine", "global"] as const,
+  addRepo: ["engine", "add-repo"] as const,
   discovered: ["engine", "discovered"] as const,
   guard: (id: string) => ["engine", "guard", id] as const,
   repo: (id: string) => ["engine", "repo", id] as const,
