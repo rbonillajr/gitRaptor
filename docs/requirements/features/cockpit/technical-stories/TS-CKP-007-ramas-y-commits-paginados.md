@@ -71,4 +71,4 @@ tags: [cockpit, desktop, dep-dsk-3, consulta-bajo-demanda, ramas, historial, bus
 - Con la app en un repo de demo con varias ramas sin agente, recorrer el historial de una de ellas y buscar por mensaje y por autor; comparar con `git log --oneline`.
 - Linux y Windows: **Pendiente: etapa de validación multiplataforma**.
 
-Implementado en: PR #389. `refs.list` y `log.page` servidos por el motor (solo gitoxide, no ofrecidos al perfil mcp). La corrida de `/implement` no se certificó (modo rápido, bug P3 de nassa-core): los tests del contrato y el banco en release (repo H de 100K commits) se midieron a mano; la suite completa la corre el CI. Linux y Windows: pendiente de la etapa de validación multiplataforma.
+Implementado en: PR #390. `refs.list` y `log.page` servidos por el motor (solo gitoxide, no ofrecidos al perfil mcp). La corrida de `/implement` no se certificó (modo rápido, bug P3 de nassa-core): los tests del contrato y el banco en release (repo H de 100K commits) se midieron a mano; la suite completa la corre el CI. Linux y Windows: pendiente de la etapa de validación multiplataforma.
