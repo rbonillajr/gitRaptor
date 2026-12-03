@@ -9,7 +9,7 @@ blocked_by:
   - US-WTL-001
   - US-MCP-020
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-12-02
 feature: worktree-lifecycle
 related:
   context:
@@ -29,7 +29,8 @@ related:
     - BR-WTL-004
     - BR-WTL-005
     - BR-WTL-016
-  specs: []
+  specs:
+    - DS-US-WTL-013
 ado:
   id: null
   url: null
@@ -104,13 +105,16 @@ Entonces el worktree queda igual que antes de instalarla
 
 ## Requisitos Técnicos
 
-_Dev Spec pendiente (2026-11-21): aún no se escribe porque le falta cerrar, tras DS-US-WTL-001 y DS-US-MCP-020:_ (1) quién instala la skill en M3 (confirmar que el instalador de DS-US-MCP-020, `raptor agent guide`, sirve por worktree con marca de versión y hash); (2) la orden para «quitar la skill»; (3) dónde se escribe y cómo no la commitea el agente (`info/exclude`); (4) cómo se lanza `claude` (reemplazo de proceso, primer plano u otra terminal); (5) cómo se pasa la tarea sin dejarla en logs ni en la tabla de procesos (privacidad de ADR-GRP-012); (6) el texto con la orden para lanzar Codex. Además espera a US-WTL-001 y a US-MCP-023 en `main`.
+**Dev Spec (2026-12-02):** [`dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md`](../dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md) — `DS-US-WTL-013` (status: spec-ready). Cierra los seis puntos de abajo en sus decisiones D1 a D6: la skill la deja el daemon en el perfil y Claude Code la carga con `--add-dir`, sin escribir en el worktree; no hay orden para quitarla; `raptor` se reemplaza por `claude` (`exec`); la tarea solo viaja en el argv de `raptor` y en el de `claude`; Codex recibe la orden impresa sin la tarea. Pendiente de PO (G3): la lectura de los escenarios 6 y 7 y de repetir el lanzamiento.
+
+_Puntos que estaban abiertos (2026-11-21), cerrados por la Dev Spec:_ (1) quién instala la skill en M3 (confirmar que el instalador de DS-US-MCP-020, `raptor agent guide`, sirve por worktree con marca de versión y hash); (2) la orden para «quitar la skill»; (3) dónde se escribe y cómo no la commitea el agente (`info/exclude`); (4) cómo se lanza `claude` (reemplazo de proceso, primer plano u otra terminal); (5) cómo se pasa la tarea sin dejarla en logs ni en la tabla de procesos (privacidad de ADR-GRP-012); (6) el texto con la orden para lanzar Codex. Además espera a US-WTL-001 y a US-MCP-023 en `main`.
 
 _Notas previas:_ Operación reservada según la Enmienda 2026-11-10 de ADR-GRD-007 (un agente no puede lanzarla). La skill es la de US-MCP-020 (copia por el mismo instalador y marca de versión y hash que US-MCP-021 y 022; P-MCP-39).
 
 ## Diseño
 
 - **Diseño (flujo/UX):** Pendiente de diseño (CLI y «Nuevo agente» en la app).
+- **Dev Spec:** [`dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md`](../dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md) — `DS-US-WTL-013` (status: spec-ready). Cubre la CLI; «Nuevo agente» en la app queda fuera de alcance.
 
 ## Dependencias
 
