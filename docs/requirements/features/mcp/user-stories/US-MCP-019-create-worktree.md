@@ -178,4 +178,4 @@ Arquitecto, 2026-11-21: [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (`i
 - **Diseño:** no aplica.
 - **Dev Spec:** [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (2026-12-03, `implemented`).
 
-Implementado en: PR por abrir (rama `feat/US-MCP-019-create-worktree`), 2026-12-03. Verificado en macOS; Linux y Windows pendientes de la etapa multiplataforma (G1): fuera de Unix la operación se rechaza con `git-unavailable`.
+Implementado en: PR #391, 2026-12-03. Verificado en macOS; Linux y Windows pendientes de la etapa multiplataforma (G1): fuera de Unix la operación se rechaza con `git-unavailable`.
