@@ -206,7 +206,7 @@ classDiagram
     Ctx --> write_gate : mode_for con el hello vigente
     Ctx "1" --> "0..1" AddTarget : un destino a la vez, de un solo uso
     AddTarget ..> shell_command : comando copiable
-    EngineCenter --> AddRepoFlow : montado una vez; lo abren la vista vacía, los descubiertos y la barra lateral
+    EngineCenter --> AddRepoFlow : montado una vez, lo abren la vista vacía, los descubiertos y la barra lateral
     AddRepoFlow --> repo_add : solo en os-factor
     classDef nuevo fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef modificado fill:#fef3c7,stroke:#d97706,color:#78350f
