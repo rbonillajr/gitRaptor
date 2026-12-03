@@ -4,7 +4,7 @@ title: "Contexto — Ciclo de vida del worktree"
 type: context
 status: draft
 created: 2026-11-10
-updated: 2026-11-21
+updated: 2026-12-02
 domain: GRP
 epic: E-001
 feature: worktree-lifecycle
@@ -104,7 +104,7 @@ Sin la feature, GitRaptor queda por detrás de worktrunk, Codex y GitKraken en l
   - El desarrollador trae a su copia el trabajo de un agente para probarlo en su editor y luego lo devuelve (M4).
 - Alcance:
   - IN scope (M3, Must):
-    - `raptor new <rama> --agent claude -- "tarea"`: worktree con rama con nombre, copia copy-on-write de los ignorados desde una semilla quieta según `.worktreeinclude`, lanzamiento de Claude Code con la tarea e instalación de la skill de la superficie para agentes (feature mcp, trabajo W160; aún sin historia con id). En la app de escritorio, la misma acción como «Nuevo agente» (alcance de la app según CTX-DSK-001).
+    - `raptor new <rama> --agent claude -- "tarea"`: worktree con rama con nombre, copia copy-on-write de los ignorados desde una semilla quieta según `.worktreeinclude`, lanzamiento de Claude Code con la tarea y la skill de la superficie para agentes disponible para el agente lanzado, sin escribir en el worktree (feature mcp; US-WTL-013, BR-WTL-005). En la app de escritorio, la misma acción como «Nuevo agente» (alcance de la app según CTX-DSK-001).
     - Descarte reversible: snapshot de la Time Machine antes de borrar, protección de los worktrees con agente vivo e informe del disco recuperado.
     - Estado del agente en el cockpit: activo, esperando una decisión humana, esperando el CI, colgado o terminado, con los que piden atención arriba.
     - Worktrees que crea y borra Claude Code (`WorktreeCreate` y `WorktreeRemove`): registrados como del agente, con snapshot al borrarlos y bajo Guardrails.
@@ -236,7 +236,9 @@ La copia sale de una semilla del mismo toolchain y perfil de compilación en la 
 GitRaptor lanza un agente una sola vez, al crear el worktree, y solo a petición explícita del humano: `raptor new` en la CLI o el botón «Nuevo agente» en la app. Nunca lo lanza a petición de un agente ni por el MCP. En el MVP solo se lanza Claude Code (D2); con cualquier otro agente se crea el worktree y se muestra la orden para lanzarlo. Preparar un worktree sin lanzar ningún agente sigue disponible (US-CKP-018).
 
 ### BR-WTL-005 — Skill disponible al lanzar
-Al lanzar Claude Code en un worktree nuevo, la skill de GitRaptor para agentes queda disponible en ese worktree. Quitarla deja el worktree como estaba antes de instalarla.
+Al lanzar Claude Code en un worktree nuevo, la skill de GitRaptor para agentes queda disponible para el agente lanzado, sin escribir nada en el worktree ni en el repo. El worktree lanzado es idéntico al que crea `raptor new` sin `--agent`, así que no hay nada que quitar. La skill vale para la sesión lanzada; dejarla de forma durable en el repo es una acción aparte (`raptor configure-agents`, US-MCP-021).
+
+_Decisión del orquestador (2026-12-02), validada por PO. Reescribe el texto aprobado con CTX-WTL-001 («queda disponible en ese worktree. Quitarla deja el worktree como estaba»), porque la Dev Spec de US-WTL-013 deja la skill fuera del worktree._
 
 ### BR-WTL-006 — Descarte reversible
 Antes de borrar un worktree y su rama, GitRaptor guarda un snapshot de la Time Machine con la rama y el trabajo sin commitear. Se restaura durante la retención de la Time Machine (30 días por defecto). Los archivos ignorados, artefactos de compilación incluidos, no se guardan (D-TMC-16) y la confirmación lo dice antes de borrar.
@@ -376,7 +378,8 @@ Cada fila cita las fuentes del Panorama con su fecha de consulta. ✔ sí · ≈
 
 | Decisión | Valor | Quién | Fecha |
 |----------|-------|-------|-------|
-| Prioridad Must, M3 | `raptor new <rama> --agent claude -- "tarea"` con rama con nombre, copia copy-on-write desde semilla compatible con `.worktreeinclude`, lanzamiento del agente e instalación de la skill de la superficie para agentes | Coordinador, por delegación de Rene | 2026-11-10 |
+| Prioridad Must, M3 | `raptor new <rama> --agent claude -- "tarea"` con rama con nombre, copia copy-on-write desde semilla compatible con `.worktreeinclude`, lanzamiento del agente y skill de la superficie para agentes disponible para él (reformulado el 2026-12-02: sin escribir en el worktree, ver fila siguiente) | Coordinador, por delegación de Rene | 2026-11-10 |
+| Skill disponible sin escribir en el worktree (BR-WTL-005) | La skill queda disponible para el agente lanzado sin escribir nada en el worktree ni en el repo; el worktree lanzado es idéntico al creado sin `--agent`. Pendiente: Rene confirma el cambio de la regla que aprobó con CTX-WTL-001 | Orquestador, validada por PO | 2026-12-02 |
 | Prioridad Must, M3 | Descarte reversible con snapshot, protección del agente vivo e informe de disco recuperado | Coordinador, por delegación de Rene | 2026-11-10 |
 | Prioridad Must, M3 | Estado del agente: activo, esperando decisión humana, esperando el CI, colgado, terminado | Coordinador, por delegación de Rene | 2026-11-10 |
 | Prioridad Must, M3 | Interceptar `WorktreeCreate` y `WorktreeRemove` de Claude Code: registrados, con snapshot y bajo Guardrails | Coordinador, por delegación de Rene | 2026-11-10 |

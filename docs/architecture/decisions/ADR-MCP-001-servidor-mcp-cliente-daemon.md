@@ -6,7 +6,7 @@ status: accepted
 accepted: 2026-10-05
 date: 2026-10-05
 created: 2026-10-05
-updated: 2026-11-12
+updated: 2026-12-02
 deciders: [Orquestador (delegación de Rene Bonilla, 2026-10-04)]
 domain: MCP
 feature: mcp
@@ -593,7 +593,7 @@ Ejecutar código del agente en un entorno propio añade superficie de ataque (MC
   - Se descarta un diario en el perfil: la guía viaja con el repo, y el clon de otro miembro del equipo no tendría el apunte y vería conflicto donde no lo hay.
   - "Creado por GitRaptor" = el archivo solo contiene el bloque. Retirarlo borra el archivo.
 - **El MCP no sirve la guía**: `instructions` de `initialize` sigue constante y corta (RES-MCP-01). Tener o no la guía no cambia `tools/list` (Validación 5).
-- **Un instalador, varios llamantes**: la Dev Spec de US-MCP-021 y US-MCP-022 fija el módulo del daemon que escribe guía y bloque. `raptor new` (feature "Ciclo de vida del worktree", sin ids aún) lo reutiliza; no escribe por su cuenta.
+- **Un instalador, varios llamantes**: la Dev Spec de US-MCP-021 y US-MCP-022 fija el módulo del daemon que escribe guía y bloque. ~~`raptor new` (feature "Ciclo de vida del worktree", sin ids aún) lo reutiliza; no escribe por su cuenta.~~ **Decisión del orquestador (2026-12-02), validada por Arquitecto:** `raptor new --agent claude` (US-WTL-013) no usa este instalador ni escribe en el worktree o en el repo: el daemon deja la skill en el perfil de GitRaptor y Claude Code la carga con `--add-dir` ([DS-US-WTL-013](../../requirements/features/worktree-lifecycle/dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md), D1; [ADR-GRD-007, Enmienda 2026-12-02](./ADR-GRD-007-acciones-reservadas-excepcion.md#enmienda-2026-12-02-raptor-new---agent-skill-en-el-perfil-y-reserva-para-todo-agente)). El instalador tiene un solo llamante: `configure-agents`.
 
 ### G. Dev Specs de US-MCP-020 a 026
 
