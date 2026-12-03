@@ -32,7 +32,11 @@ export interface SessionInfo {
   restricted: boolean;
   activity: boolean;
   discovery: boolean;
+  /** What this window may do about adding a repo; decided by the backend, never by the webview. */
+  mode: WriteMode;
 }
+
+export type WriteMode = "read-only" | "copy-only" | "os-factor";
 
 export interface EngineDto {
   state: "waiting-for-git" | "no-repos" | "observing";
@@ -56,6 +60,8 @@ export interface RepoSummaryDto {
 }
 
 export interface CandidateDto {
+  /** Opaque id the backend resolves to the raw path; the webview never sees a path to send back. */
+  candidateId: string;
   name: string;
   path: string;
 }
@@ -251,6 +257,24 @@ export interface RepoFleet {
   lastComputed: Map<string, number>;
 }
 
+export type TargetState = { state: "observed"; repoId: string } | { state: "not-observed" } | { state: "invalid" };
+export type AddCommand =
+  | { state: "offered"; command: string }
+  | { state: "not-offered"; reason: "raptor-unknown" | "unsafe-text" | "invalid" };
+export interface RepoTargetDto {
+  targetId: string;
+  name: string;
+  path: string;
+  state: TargetState;
+  mode: WriteMode;
+  command: AddCommand;
+}
+export type TargetNoneCause = "cancelled" | "unknown-candidate" | "unsupported-path" | "no-session";
+export type RepoAddResultDto =
+  | { status: "added"; repoId: string; outcome: "new" | "already-observed" | "reactivated" }
+  | { status: "rejected"; reason: "not-a-repo" | "untrusted" | "unreadable" }
+  | { status: "read-only" | "presence-unavailable" | "refused" | "expired" | "failed" };
+
 export type EngineMessage =
   | { type: "conn"; state: ConnState; staleSinceMs: number | null; resync: ResyncReason | null }
   | ({ type: "session" } & SessionInfo)
@@ -272,7 +296,10 @@ export type EngineMessage =
   | { type: "graphUnavailable"; repoId: string; reason: GraphUnavailableReason }
   | { type: "guardBlocks"; blocks: GuardBlocksDto }
   | { type: "guardBlocksUnavailable"; repoId: string; cause: GuardUnavailableCause; protection: ProtectionDto | null }
-  | { type: "repoClosed"; repoId: string };
+  | { type: "repoClosed"; repoId: string }
+  | { type: "repoTarget"; target: RepoTargetDto }
+  | { type: "repoTargetNone"; cause: TargetNoneCause }
+  | { type: "repoAddResult"; targetId: string; result: RepoAddResultDto };
 
 export interface ProtectionDto {
   state: "unprotected" | "hooks-only" | "mcp-only" | "full";

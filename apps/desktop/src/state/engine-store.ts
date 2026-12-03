@@ -73,6 +73,7 @@ export const useEngineStore = create<EngineState & EngineActions>()((set) => ({
               restricted: message.restricted,
               activity: message.activity,
               discovery: message.discovery,
+              mode: message.mode,
             },
           };
         }

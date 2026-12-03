@@ -19,7 +19,7 @@ const global = (state: GlobalDto["engine"]["state"], gitVersion: string | null =
   autostart: "unknown",
   repos: [],
 });
-const session = (restricted: boolean): SessionInfo => ({ daemonVersion: "0.1.0", protocol: 1, restricted, activity: true, discovery: true });
+const session = (restricted: boolean): SessionInfo => ({ daemonVersion: "0.1.0", protocol: 1, restricted, activity: true, discovery: true, mode: "copy-only" });
 const incompatible = (over: Partial<Extract<ConnState, { kind: "incompatible" }>>): ConnState => ({
   kind: "incompatible",
   which: "daemon-older",
@@ -54,7 +54,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: "no repos with candidates",
     input: { global: global("no-repos") },
-    candidates: [{ name: "alpha", path: "/Users/me/code/alpha" }],
+    candidates: [{ candidateId: "c1", name: "alpha", path: "/Users/me/code/alpha" }],
   },
   { name: "no repos without candidates", input: { global: global("no-repos") } },
   { name: "restricted", input: { session: session(true) } },
@@ -257,7 +257,7 @@ describe("engine states", () => {
     expect(container.querySelector("img")).toBeNull();
     unmount();
 
-    const repos = show({ name: "evil", input: { global: global("no-repos", evil) }, candidates: [{ name: evil, path: evil }] });
+    const repos = show({ name: "evil", input: { global: global("no-repos", evil) }, candidates: [{ candidateId: "c2", name: evil, path: evil }] });
     expect(repos.container.textContent).toContain(evil);
     expect(screen.getAllByText(evil)).toHaveLength(2);
     expect(repos.container.querySelector("img")).toBeNull();

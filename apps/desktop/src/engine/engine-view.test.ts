@@ -9,7 +9,7 @@ const GLOBAL = (state: GlobalDto["engine"]["state"]): GlobalDto => ({
   autostart: "unknown",
   repos: [],
 });
-const SESSION = (restricted: boolean): SessionInfo => ({ daemonVersion: "0.1.0", protocol: 1, restricted, activity: true, discovery: true });
+const SESSION = (restricted: boolean): SessionInfo => ({ daemonVersion: "0.1.0", protocol: 1, restricted, activity: true, discovery: true, mode: "copy-only" });
 const INCOMPATIBLE: ConnState = {
   kind: "incompatible",
   which: "daemon-older",

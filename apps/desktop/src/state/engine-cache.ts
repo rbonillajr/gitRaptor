@@ -9,8 +9,11 @@ import type {
   GlobalDto,
   GraphDto,
   GraphUnavailableReason,
+  RepoAddResultDto,
   RepoFleet,
+  RepoTargetDto,
   SessionDto,
+  TargetNoneCause,
 } from "@/client/engine-types";
 import { engineKeys } from "@/client/queries";
 import { useEngineStore } from "./engine-store";
@@ -31,6 +34,13 @@ export type GuardBlocks =
 export interface GraphEntry {
   graph: GraphDto | null;
   unavailable: GraphUnavailableReason | null;
+}
+
+/** The add-repo flow of the window: the one pending target, its result, or why there is none (US-DSK-001). */
+export interface AddRepoEntry {
+  target: RepoTargetDto | null;
+  result: RepoAddResultDto | null;
+  none?: TargetNoneCause;
 }
 
 /** When the last `guardBlocks` of each repo arrived, to tell how old the entries of an unavailable read are. */
@@ -207,8 +217,22 @@ export function applyEngineBatch(client: QueryClient, batch: readonly EngineMess
         client.removeQueries({ queryKey: engineKeys.graph(message.repoId), exact: true });
         if (useUiStore.getState().selectedRepoId === message.repoId) useUiStore.getState().selectRepo(null);
         break;
-      case "conn":
+      case "repoTarget":
+        client.setQueryData<AddRepoEntry>(engineKeys.addRepo, { target: message.target, result: null });
+        break;
+      case "repoTargetNone":
+        client.setQueryData<AddRepoEntry>(engineKeys.addRepo, { target: null, result: null, none: message.cause });
+        break;
+      case "repoAddResult":
+        client.setQueryData<AddRepoEntry>(engineKeys.addRepo, (old) =>
+          old?.target?.targetId === message.targetId ? { ...old, result: message.result } : old,
+        );
+        break;
       case "session":
+        // The backend's target died with the previous session.
+        client.removeQueries({ queryKey: engineKeys.addRepo, exact: true });
+        break;
+      case "conn":
         break;
     }
   }

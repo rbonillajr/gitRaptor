@@ -10,7 +10,7 @@ import type { EngineMessage, PairDetailDto, PairDto, RepoFleetDto, GlobalDto, Re
 import { engineKeys } from "@/client/queries";
 import { pair as pairFixture, session as sessionOf, tienda } from "@/fleet/fixtures";
 import fixture from "../../tests/fixtures/engine-messages.json";
-import { applyEngineBatch, type GuardBlocks } from "./engine-cache";
+import { applyEngineBatch, type AddRepoEntry, type GuardBlocks } from "./engine-cache";
 import { useEngineStore } from "./engine-store";
 import { useUiStore } from "./ui-store";
 
@@ -38,6 +38,9 @@ const VARIANTS = [
   "guardBlocks",
   "guardBlocksUnavailable",
   "repoClosed",
+  "repoTarget",
+  "repoTargetNone",
+  "repoAddResult",
 ] as const satisfies readonly Variant[];
 
 /** The message of a variant, typed. */
@@ -64,7 +67,12 @@ const store = () => useEngineStore.getState();
 describe("D3-CACHE golden fixture", () => {
   it("D3-CACHE: the fixture has one example of every EngineMessage variant, tagged with its type", () => {
     // A second example of a variant (a `graph` whose base is missing) has its own key and names the variant it shows.
-    const extra: Record<string, Variant> = { graphBaseMissing: "graph" };
+    const extra: Record<string, Variant> = {
+      graphBaseMissing: "graph",
+      repoTargetObserved: "repoTarget",
+      repoAddResultRejected: "repoAddResult",
+      repoAddResultReadOnly: "repoAddResult",
+    };
     expect(Object.keys(F).filter((key) => !(key in extra)).sort()).toEqual([...VARIANTS].sort());
     for (const key of VARIANTS) expect(F[key].type, `fixture[${key}].type`).toBe(key);
     for (const [key, variant] of Object.entries(extra)) expect((fixture as unknown as Record<string, EngineMessage>)[key]?.type, `fixture[${key}].type`).toBe(variant);
@@ -134,7 +142,7 @@ describe("D3-CACHE golden fixture", () => {
     const first = msg("discovered");
     apply(first);
     expect(client.getQueryData(engineKeys.discovered)).toEqual(first.candidates);
-    const more = [{ name: "epsilon", path: "/Users/me/code/epsilon" }];
+    const more = [{ candidateId: "c9", name: "epsilon", path: "/Users/me/code/epsilon" }];
     apply({ type: "discovered", candidates: more, replace: false });
     expect(client.getQueryData(engineKeys.discovered)).toEqual([...first.candidates, ...more]);
     apply(first);
@@ -559,5 +567,48 @@ describe("D7-CACHE guard blocks", () => {
     apply({ type: "guardBlocks", blocks: blocks() });
     expect(global()).toEqual(before);
     expect(guardOf("tienda"), "and the guard entry is there").toBeDefined();
+  });
+});
+
+describe("US-DSK-001 add-repo entry", () => {
+  const addEntry = () => client.getQueryData<AddRepoEntry>(engineKeys.addRepo);
+  const asObserved = (): EngineMessage => F["repoTargetObserved" as Variant] as EngineMessage;
+
+  it("repoTarget replaces the entry with the target and no result", () => {
+    apply(msg("repoTarget"));
+    expect(addEntry()).toEqual({ target: msg("repoTarget").target, result: null });
+    apply(asObserved());
+    expect(addEntry()?.target?.targetId, "a new pick replaces the previous target").toBe("t4");
+  });
+
+  it("repoTargetNone leaves no target and says why", () => {
+    apply(msg("repoTarget"), msg("repoTargetNone"));
+    expect(addEntry()).toEqual({ target: null, result: null, none: "unknown-candidate" });
+  });
+
+  it("a result of the stored target is kept", () => {
+    apply(msg("repoTarget"), msg("repoAddResult"));
+    expect(addEntry()?.result).toEqual(msg("repoAddResult").result);
+  });
+
+  it("a result of another target is ignored", () => {
+    apply(asObserved());
+    apply(msg("repoAddResult"));
+    expect(addEntry()?.result, "t3 result against the t4 target").toBeNull();
+    apply(msg("repoAddResult"));
+    client.removeQueries({ queryKey: engineKeys.addRepo });
+    apply(msg("repoAddResult"));
+    expect(addEntry(), "a result with no target stores nothing").toBeUndefined();
+  });
+
+  it("a new session clears the add entry", () => {
+    apply(msg("repoTarget"));
+    apply(msg("session"));
+    expect(addEntry(), "the backend target was lost with the session").toBeUndefined();
+  });
+
+  it("the session keeps the write mode in the store", () => {
+    apply(msg("session"));
+    expect(store().session?.mode).toBe(msg("session").mode);
   });
 });

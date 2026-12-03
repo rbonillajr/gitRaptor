@@ -16,7 +16,7 @@ describe("FE1 client commands", () => {
   it("FE1: COMMANDS equals src-tauri/commands.json", () => {
     const file = fileURLToPath(new URL("../../src-tauri/commands.json", import.meta.url));
     const listed = JSON.parse(readFileSync(file, "utf8")) as string[];
-    expect([...COMMANDS].sort(), "frontend list must equal commands.json").toEqual([...listed].sort());
+    expect([...COMMANDS], "frontend list must equal commands.json, in order").toEqual(listed);
   });
 
   it('FE1: call("app_info", {}) invokes app_info with { params: {} }', async () => {
@@ -94,8 +94,8 @@ describe("D5-CMD (DS-US-DSK-005 D2)", () => {
 });
 
 describe("D7-WIRE guard_blocks (DS-US-DSK-007 T003)", () => {
-  it("D7-WIRE: guard_blocks joins the closed list of five commands", () => {
-    expect([...COMMANDS].sort(), "the closed list has exactly the five commands").toEqual(["app_info", "engine_retry", "engine_watch", "fleet_open", "guard_blocks"]);
+  it("D7-WIRE: guard_blocks is in the closed list", () => {
+    expect([...COMMANDS], "guard_blocks is declared").toContain("guard_blocks");
   });
 
   it('D7-WIRE: call("guard_blocks", { repoId }) invokes guard_blocks with { params: { repoId } }', async () => {
@@ -108,5 +108,35 @@ describe("D7-WIRE guard_blocks (DS-US-DSK-007 T003)", () => {
     const result = await (call as (c: string, p: unknown) => Promise<unknown>)("guard_blocks", { repoId: "tienda" });
     expect(seen).toEqual([{ cmd: "guard_blocks", args: { params: { repoId: "tienda" } } }]);
     expect(result).toEqual({});
+  });
+});
+
+describe("US-DSK-001 repo commands", () => {
+  it("COMMANDS is the closed list of seven", () => {
+    expect([...COMMANDS]).toEqual(["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add"]);
+  });
+
+  it('call("repo_pick", {}) sends no path and no candidate', async () => {
+    const seen: { cmd: string; args: unknown }[] = [];
+    mockIPC((cmd, args) => {
+      seen.push({ cmd, args });
+      return {};
+    });
+    await call("repo_pick", {});
+    expect(seen).toEqual([{ cmd: "repo_pick", args: { params: {} } }]);
+  });
+
+  it('call("repo_pick", { candidateId }) and call("repo_add", { targetId }) carry only opaque ids', async () => {
+    const seen: { cmd: string; args: unknown }[] = [];
+    mockIPC((cmd, args) => {
+      seen.push({ cmd, args });
+      return {};
+    });
+    await call("repo_pick", { candidateId: "c7" });
+    await call("repo_add", { targetId: "t3" });
+    expect(seen).toEqual([
+      { cmd: "repo_pick", args: { params: { candidateId: "c7" } } },
+      { cmd: "repo_add", args: { params: { targetId: "t3" } } },
+    ]);
   });
 });

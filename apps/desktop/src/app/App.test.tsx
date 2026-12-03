@@ -18,7 +18,7 @@ const GLOBAL: Extract<EngineMessage, { type: "global" }> = {
   autostart: "unknown",
   repos: [],
 };
-const SESSION: EngineMessage = { type: "session", daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true };
+const SESSION: EngineMessage = { type: "session", daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" };
 const conn = (state: ConnState, staleSinceMs: number | null = null): EngineMessage => ({ type: "conn", state, staleSinceMs, resync: null });
 
 let invoked: { cmd: string; args: unknown }[] = [];

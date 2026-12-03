@@ -28,7 +28,7 @@ async function mountLive() {
     conn: { kind: "live" },
     staleSinceMs: null,
     resync: null,
-    session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true },
+    session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" },
   });
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   client.setQueryData(engineKeys.global, GLOBAL);
@@ -94,7 +94,7 @@ describe("D8 conflict pill", () => {
       conn: { kind: "live" },
       staleSinceMs: null,
       resync: null,
-      session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true },
+      session: { daemonVersion: "0.1.0", protocol: 9, restricted: false, activity: true, discovery: true, mode: "copy-only" },
     });
     useUiStore.setState({ selectedRepoId: selected, center: { view: "main" } });
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
