@@ -22,6 +22,9 @@ import type { GlobalEntry, GraphEntry } from "@/state/engine-cache";
 import { useUiStore } from "@/state/ui-store";
 import { Button, ConflictBand, CopyCommand, Skeleton, StatePanel } from "@/ui";
 import { cx } from "@/ui/cx";
+import { AddRepoFlow } from "@/onboarding/AddRepoFlow";
+import { canAdd } from "@/onboarding/add-repo-model";
+import { useAddRepoStart } from "@/onboarding/useAddRepo";
 import { MIN_GIT, type EngineView } from "./engine-view";
 
 export interface EngineCenterProps {
@@ -95,8 +98,8 @@ function IncompatiblePanel({ conn, onRetry, pending }: { conn: Incompatible; onR
 }
 
 function NoRepos({ gitVersion, candidates }: { gitVersion: string | null; candidates: readonly CandidateDto[] }) {
-  const { t, i18n } = useTranslation();
-  const addCommand = i18n.language.startsWith("es") ? "raptor repo add <ruta>" : "raptor repo add <path>";
+  const { t } = useTranslation();
+  const { mode, busyKey, start } = useAddRepoStart();
   const steps = ["step1", "step2", "step3"] as const;
   return (
     <div className="mx-auto flex w-full max-w-(--gr-size-dialog-width) flex-col gap-(--gr-space-4)">
@@ -126,10 +129,11 @@ function NoRepos({ gitVersion, candidates }: { gitVersion: string | null; candid
           </li>
         ) : null}
       </ul>
-      <p className="m-0 text-text-main [font:var(--gr-type-body)]">
-        {t("empty.noRepos.howTo")}{" "}
-        <code className="rounded-md bg-surface-control px-(--gr-space-2) py-(--gr-space-1) [font:var(--gr-type-mono)]">{addCommand}</code>
-      </p>
+      {canAdd(mode) ? (
+        <Button variant="primary" autoFocus pending={busyKey === "cta"} disabled={busyKey !== null && busyKey !== "cta"} onClick={(e) => start("cta", e.currentTarget)} className="self-start">
+          {t("onb.cta")}
+        </Button>
+      ) : null}
       {candidates.length > 0 ? (
         <section aria-labelledby="gr-engine-discovered" className="flex flex-col gap-(--gr-space-2)">
           <h3 id="gr-engine-discovered" className="m-0 text-text-main [font:var(--gr-type-body-strong)]">
@@ -137,9 +141,22 @@ function NoRepos({ gitVersion, candidates }: { gitVersion: string | null; candid
           </h3>
           <ul className="m-0 flex list-none flex-col gap-(--gr-space-1) p-0">
             {candidates.map((c) => (
-              <li key={c.path} className="flex flex-col">
-                <span className="text-text-main [font:var(--gr-type-body)]">{c.name}</span>
-                <span className="break-all text-text-muted [font:var(--gr-type-mono)]">{c.path}</span>
+              <li key={c.candidateId} className="flex items-center justify-between gap-(--gr-space-2)">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-text-main [font:var(--gr-type-body)]">{c.name}</span>
+                  <span className="break-all text-text-muted [font:var(--gr-type-mono)]">{c.path}</span>
+                </span>
+                {canAdd(mode) ? (
+                  <Button
+                    variant="secondary"
+                    aria-label={t("onb.discovered.addLabel", { name: c.name })}
+                    pending={busyKey === c.candidateId}
+                    disabled={busyKey !== null && busyKey !== c.candidateId}
+                    onClick={(e) => start(c.candidateId, e.currentTarget, c.candidateId)}
+                  >
+                    {t("onb.discovered.add")}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -301,6 +318,7 @@ export function EngineCenter(props: EngineCenterProps) {
       className={cx("flex min-h-0 flex-1 flex-col p-(--gr-space-4)", props.center.stale && "text-text-muted")}
     >
       <Body {...props} copied={copied} onOpenRow={(row) => setDialog({ id: row.id, fromToast: false })} />
+      <AddRepoFlow />
       {dialog !== null && dialogRow !== undefined && selected !== null ? (
         <BlockDialog
           key={dialog.id}
