@@ -623,5 +623,53 @@
       "show": "Show agent status",
       "hide": "Hide agent status"
     }
+  },
+  "onb": {
+    "cta": "Add my first repo",
+    "sidebar": {
+      "add": "Add repo"
+    },
+    "discovered": {
+      "add": "Watch",
+      "addLabel": "Watch {{name}}"
+    },
+    "pick": {
+      "title": "Choose your repo",
+      "help": "A repo is your project's folder that uses Git. Choose its top folder.",
+      "again": "Choose another folder"
+    },
+    "add": {
+      "factor": "Add with Touch ID"
+    },
+    "factor": {
+      "unavailable": "We can't ask for Touch ID right now. To confirm it's you, run this command in your terminal:"
+    },
+    "terminal": {
+      "where": "Where's the terminal? Press Cmd+Space and type \"Terminal\"."
+    },
+    "cmd": {
+      "wait": "Waiting for you to run it… This window moves on by itself when it's done.",
+      "notOffered": "We can't give you a safe command for this folder: its name has characters a terminal could interpret.",
+      "raptorUnknown": "We couldn't find GitRaptor's raptor program to give you the command. Reinstall the app."
+    },
+    "close": "Close",
+    "state": {
+      "observed": "{{name}} is already in GitRaptor.",
+      "open": "Go to {{name}}",
+      "added": "{{name}} is now being watched."
+    },
+    "toast": {
+      "added": "{{name}} added: GitRaptor is now keeping its history.",
+      "reactivated": "{{name}} is watched again, with its earlier history."
+    },
+    "error": {
+      "notARepo": "This folder isn't a Git repo. Choose your project's top folder.",
+      "untrusted": "Git doesn't trust this folder because it belongs to another user.",
+      "unreadable": "It looks like a repo, but it couldn't be read.",
+      "readOnly": "This window is read-only: an agent opened it, or GitRaptor can't confirm who did.",
+      "refused": "GitRaptor refused the request: only a person can add a repo.",
+      "failed": "It couldn't be added. Nothing changed; choose the folder again.",
+      "invalid": "That path can't be used. Choose another folder."
+    }
   }
 }

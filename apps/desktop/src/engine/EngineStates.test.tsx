@@ -8,6 +8,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
 import type { CandidateDto, ConnState, GlobalDto, SessionInfo } from "@/client/engine-types";
+import { useEngineStore } from "@/state/engine-store";
 import { EngineBand } from "./EngineBand";
 import { EngineCenter } from "./EngineCenter";
 import { engineView, type EngineViewInput } from "./engine-view";
@@ -100,9 +101,13 @@ let writeText: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  useEngineStore.setState({ session: { daemonVersion: "0.1.0", protocol: 1, restricted: false, activity: true, discovery: true, mode: "copy-only" } });
   await setLang("en");
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useEngineStore.setState({ session: null });
+});
 
 describe("engine states", () => {
   it("connecting shows a loading skeleton, never an empty state", () => {
@@ -222,17 +227,19 @@ describe("engine states", () => {
     expect(screen.getByText(/Everything stays on your computer/)).toBeInTheDocument();
     expect(screen.getByText("Engine running")).toBeInTheDocument();
     expect(screen.getByText("Git 2.45.1 found")).toBeInTheDocument();
-    expect(screen.getByText("raptor repo add <path>").tagName).toBe("CODE");
+    expect(screen.getByRole("button", { name: "Add my first repo" }), "the CTA replaces the typed command").toBeInTheDocument();
+    expect(screen.queryByText(/raptor repo add/), "no command with a <path> placeholder").toBeNull();
+    expect(screen.getByRole("button", { name: "Watch alpha" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Repos GitRaptor found on your disk" })).toBeInTheDocument();
     expect(screen.getByText("alpha")).toBeInTheDocument();
     expect(screen.getByText("/Users/me/code/alpha")).toBeInTheDocument();
   });
 
-  it("no repos without candidates hides the discovered list; es shows the localized command", async () => {
+  it("no repos without candidates hides the discovered list; es shows the localized CTA", async () => {
     await setLang("es");
     show(scenario("no repos without candidates"));
     expect(screen.queryByRole("heading", { name: "Repos que GitRaptor encontró en tu disco" })).toBeNull();
-    expect(screen.getByText("raptor repo add <ruta>").tagName).toBe("CODE");
+    expect(screen.getByRole("button", { name: "Añadir mi primer repo" })).toBeInTheDocument();
   });
 
   it("restricted view shows the agent banner and no repos", () => {

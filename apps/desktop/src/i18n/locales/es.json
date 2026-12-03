@@ -623,5 +623,53 @@
       "show": "Mostrar estado de agentes",
       "hide": "Ocultar estado de agentes"
     }
+  },
+  "onb": {
+    "cta": "Añadir mi primer repo",
+    "sidebar": {
+      "add": "Añadir repo"
+    },
+    "discovered": {
+      "add": "Observar",
+      "addLabel": "Observar {{name}}"
+    },
+    "pick": {
+      "title": "Elige tu repo",
+      "help": "Un repo es la carpeta de tu proyecto que usa Git. Elige su carpeta raíz.",
+      "again": "Elegir otra carpeta"
+    },
+    "add": {
+      "factor": "Añadir con Touch ID"
+    },
+    "factor": {
+      "unavailable": "Ahora no podemos pedir Touch ID. Para confirmar que eres tú, ejecuta este comando en tu terminal:"
+    },
+    "terminal": {
+      "where": "¿Dónde está la terminal? Pulsa Cmd+Espacio y escribe \"Terminal\"."
+    },
+    "cmd": {
+      "wait": "Esperando a que lo ejecutes… Esta ventana avanza sola cuando termine.",
+      "notOffered": "No podemos darte un comando seguro para esta carpeta: su nombre tiene caracteres que una terminal podría interpretar.",
+      "raptorUnknown": "No encontramos el programa raptor de GitRaptor para darte el comando. Reinstala la app."
+    },
+    "close": "Cerrar",
+    "state": {
+      "observed": "{{name}} ya está en GitRaptor.",
+      "open": "Ir a {{name}}",
+      "added": "{{name}} ya está observado."
+    },
+    "toast": {
+      "added": "{{name}} añadido: GitRaptor ya guarda su historial.",
+      "reactivated": "{{name}} vuelve a estar observado, con su historial de antes."
+    },
+    "error": {
+      "notARepo": "Esta carpeta no es un repo de Git. Elige la carpeta raíz de tu proyecto.",
+      "untrusted": "Git no confía en esta carpeta porque es de otro usuario.",
+      "unreadable": "Parece un repo, pero no se pudo leer.",
+      "readOnly": "Esta ventana es de solo lectura: la abrió un agente, o GitRaptor no puede confirmar quién la abrió.",
+      "refused": "GitRaptor no aceptó la petición: solo una persona puede añadir un repo.",
+      "failed": "No se pudo añadir. No cambió nada; vuelve a elegir la carpeta.",
+      "invalid": "Esa ruta no se puede usar. Elige otra carpeta."
+    }
   }
 }
