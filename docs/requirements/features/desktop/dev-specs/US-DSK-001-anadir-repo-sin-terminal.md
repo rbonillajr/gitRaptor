@@ -358,7 +358,7 @@ graph LR
 - `apps/desktop/src-tauri/src/lib.rs` (**MODIFY**: `.plugin(tauri_plugin_dialog::init())`; verificado el 2026-12-02: aún no está registrado)
 - `apps/desktop/src-tauri/Cargo.toml` y `Cargo.toml` (**MODIFY**: dependencia incondicional `tauri-plugin-dialog = "=2.8.3"`)
 - `tools/test/desktop-suite.mjs` (**CREATE**: runner único de la suite de la corrida)
-- `apps/desktop/src-tauri/tests/support/fake_daemon.rs` (**MODIFY**: guion "tienda" de § 9.3)
+- `apps/desktop/src-tauri/tests/support/fake_daemon.rs` (guion "tienda" de § 9.3: ya escrito y congelado con las pruebas en rojo; el build no lo edita)
 - `apps/desktop/src-tauri/tests/repo_add.rs` (**CREATE**)
 - `apps/desktop/src-tauri/tests/engine_wire.rs` (**MODIFY**: fixture con las variantes nuevas)
 - `apps/desktop/tests/fixtures/engine-messages.json` (**MODIFY**)

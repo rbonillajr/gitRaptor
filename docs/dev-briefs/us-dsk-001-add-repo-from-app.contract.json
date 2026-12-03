@@ -80,7 +80,8 @@
       "crates/api/src/messages.rs",
       "crates/api/src/methods/**",
       "apps/cli/**",
-      "apps/mcp/**"
+      "apps/mcp/**",
+      "apps/desktop/src-tauri/tests/support/**"
     ],
     "allow_dependency_changes": true
   },
