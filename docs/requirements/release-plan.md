@@ -209,7 +209,7 @@ Estados (al 2026-10-28, sacados de [release-status.md](release-status.md)): **I*
 | US-MCP-009, US-MCP-010 | `safe_commit` y archivos nombrados | Must | P (PR #289) | Se liberan juntas con US-MCP-011 (G2 y G4 de DS-US-MCP-009) |
 | US-MCP-013 | "Necesita al humano" | Must | P (PR #267) | Contrato y ejecutor hechos; aceptación de extremo a extremo en US-MCP-009 |
 | US-MCP-011, US-MCP-012, US-MCP-018 | Worktree esperado, `undo`, `safe_rebase` | Must | Pend | — (TS-CKP-003 ya está implementada) |
-| US-MCP-019 | `create_worktree` | Must, **movida a M3** (2026-11-21) | Pend | Prerrequisito de US-WTL-001 y US-CKP-018 (Must de M3); `ready`, DS `spec-ready`; su tope de agentes es US-GRP-024 (criterio 12 de M3) |
+| US-MCP-019 | `create_worktree` | Must, **movida a M3** (2026-11-21) | Hecho (SIN CERTIFICAR, 2026-12-03) | Prerrequisito de US-WTL-001 y US-CKP-018 (Must de M3); `implemented` (2026-12-03), DS `implemented`; su tope de agentes es US-GRP-024 (criterio 12 de M3) |
 | US-MCP-016 | `check_conflicts` | Must | Pend | TS-CKP-001 (en parte) |
 | US-MCP-015 | Métricas del MCP | Should | Pend | — |
 | INF-MCP-001 | Corpus de seguridad en CI | Must | P | Casos de las herramientas futuras; Linux y Windows (XP-42) |
@@ -413,7 +413,7 @@ Propuesto por el Arquitecto y aceptado por el orquestador:
 | Fichas movidas desde M2 (recorte del 2026-11-08) | US-GRD-013, US-TMC-022, US-GRP-016 | Pend |
 | Feature `worktree-lifecycle` (CTX-WTL-001, aprobado por Rene; 13 historias, US-WTL-001 a 013) | **Must de M3**: US-WTL-001 (`raptor new`: rama con nombre y copia copy-on-write desde una semilla), US-WTL-013 (lanzar el agente e instalar la skill), US-WTL-002 (descarte reversible), US-WTL-003 (estado del agente: activo, esperando decisión humana, esperando el CI, colgado, terminado), US-WTL-004 (hooks `WorktreeCreate`/`WorktreeRemove` de Claude Code) y US-WTL-005 (convivencia con worktrees ajenos) | US-WTL-001, 013, 002, 004 `ready`; US-WTL-005 `implemented` (PR #383, sin certificar); US-WTL-003 `draft` (falta la enmienda de ADR-GRP-012 para los estados nuevos) |
 | Superficie para agentes (feature mcp, ampliación del 2026-11-10) | **Must de M3**: US-MCP-020 (guía para agentes; copia documentada, P-MCP-39) y US-MCP-023 (contrato JSON estable de la CLI), más **S-01 = TS-GRP-010** (perfil `mcp` por solicitante, adelantado desde la puerta de M4; bloquea a US-MCP-023 y a la parte CLI de US-MCP-020) | TS-GRP-010 `implemented` (PR #368, 2026-11-12); US-MCP-020 y 023 `draft`, desbloqueadas |
-| `create_worktree` por MCP y su tope (US-MCP-019, US-GRP-024) | **Must de M3** (decisión del orquestador, 2026-11-21): US-MCP-019 es la operación que reutilizan `raptor new` (US-WTL-001) y la TUI (US-CKP-018); US-GRP-024 limita el consumo de disco de un agente (security-review H-01) | Must | US-MCP-019 `ready` (DS `spec-ready`); US-GRP-024 `ready` |
+| `create_worktree` por MCP y su tope (US-MCP-019, US-GRP-024) | **Must de M3** (decisión del orquestador, 2026-11-21): US-MCP-019 es la operación que reutilizan `raptor new` (US-WTL-001) y la TUI (US-CKP-018); US-GRP-024 limita el consumo de disco de un agente (security-review H-01) | Must | US-MCP-019 `implemented` (2026-12-03); US-GRP-024 `ready` |
 | Fichas de M2 con parte multiplataforma | INF-GRP-001, INF-GRP-002, TS-GRP-004 (P); SPIKE-TMC-001 (hecho solo en macOS; se cierra con el gate de CI de US-TMC-020); TD-GRP-003 (ready); INF-TMC-001, SPIKE-GRD-002, INF-MCP-001 (draft) | Se cuentan en M2; su parte de Linux y Windows cierra aquí |
 
 - **Must**: todo lo anterior salvo lo que sigue.

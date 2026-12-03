@@ -2,11 +2,11 @@
 id: US-MCP-019
 title: "Un agente prepara un worktree nuevo desde la rama base para otro trabajo"
 type: us
-status: ready
+status: implemented
 priority: high
 milestone: M3
 created: 2026-10-04
-updated: 2026-11-21
+updated: 2026-12-03
 domain: GRP
 epic: E-001
 feature: mcp
@@ -171,9 +171,11 @@ Ejemplos:
 
 ## Requisitos Técnicos
 
-Arquitecto, 2026-11-21: [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (`spec-ready`). Argumentos `reuse_branch` y `seed_copy` y ruta explícita solo para la capa `cockpit` (D12); el MCP no los tiene. Tope de 8 worktrees por sesión de agente y repo, configurable (D14), decidido en la DS y construido en una historia aparte.
+Arquitecto, 2026-11-21: [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (`implemented`). Argumentos `reuse_branch` y `seed_copy` y ruta explícita solo para la capa `cockpit` (D12); el MCP no los tiene. Tope de 8 worktrees por sesión de agente y repo, configurable (D14), decidido en la DS y construido en una historia aparte.
 
 ## Diseño y Dev Spec
 
 - **Diseño:** no aplica.
-- **Dev Spec:** [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (2026-11-21, `spec-ready`).
+- **Dev Spec:** [DS-US-MCP-019](../dev-specs/US-MCP-019-dev-spec.md) (2026-12-03, `implemented`).
+
+Implementado en: PR por abrir (rama `feat/US-MCP-019-create-worktree`), 2026-12-03. Verificado en macOS; Linux y Windows pendientes de la etapa multiplataforma (G1): fuera de Unix la operación se rechaza con `git-unavailable`.
