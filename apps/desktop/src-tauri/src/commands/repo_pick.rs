@@ -1,10 +1,62 @@
-//! Signature stub of US-DSK-001 T002 (params only, no command yet). The expert replaces this file.
+//! `repo_pick`: choose the folder to add, by the native folder dialog or from a discovered
+//! candidate. The webview never sends a path.
 
 use serde::Deserialize;
+use tauri_plugin_dialog::DialogExt;
+
+use crate::engine::supervisor::HubCmd;
+use crate::engine::wire::TargetNoneCause;
+use crate::engine::{EngineHub, PickRoute};
+use crate::ipc::{self, CommandError};
 
 /// Params of `repo_pick`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct RepoPickParams {
     pub candidate_id: Option<String>,
+}
+
+/// Starts a pick; the folder arrives by the engine channel as `repoTarget` or `repoTargetNone`.
+/// It is `async` because the folder dialog blocks and must not hold the main thread.
+///
+/// # Errors
+///
+/// [`CommandError::InvalidParams`] for a bad body or `candidateId`; [`CommandError::ReadOnly`]
+/// in a read-only window; [`CommandError::NotWatching`] when no `engine_watch` started the
+/// supervisor.
+#[tauri::command]
+pub async fn repo_pick(
+    request: tauri::ipc::Request<'_>,
+    app: tauri::AppHandle,
+    hub: tauri::State<'_, EngineHub>,
+) -> Result<serde_json::Value, CommandError> {
+    let params: RepoPickParams = ipc::params(&request)?;
+    match hub.pick(params.candidate_id)? {
+        PickRoute::Candidate(candidate_id) => {
+            hub.send_pick(HubCmd::PickCandidate { candidate_id })?;
+        }
+        PickRoute::Folder => {
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                app.dialog().file().blocking_pick_folder()
+            })
+            .await;
+            let cmd = match picked {
+                Ok(Some(path)) => match path
+                    .into_path()
+                    .ok()
+                    .and_then(|p| p.into_os_string().into_string().ok())
+                {
+                    Some(path) => HubCmd::Pick { path },
+                    None => HubCmd::PickCancelled {
+                        cause: TargetNoneCause::UnsupportedPath,
+                    },
+                },
+                Ok(None) | Err(_) => HubCmd::PickCancelled {
+                    cause: TargetNoneCause::Cancelled,
+                },
+            };
+            hub.send_pick(cmd)?;
+        }
+    }
+    Ok(serde_json::json!({}))
 }

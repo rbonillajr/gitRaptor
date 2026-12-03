@@ -16,9 +16,9 @@ pub enum CommandError {
     InvalidParams,
     /// `engine_retry` was asked before `engine_watch` started the supervisor.
     NotWatching,
-    /// Signature stub (US-DSK-001 T001).
+    /// The window is read-only: an agent opened it, or nobody can say who did.
     ReadOnly,
-    /// Signature stub (US-DSK-001 T001).
+    /// The write needs a human presence proof this window cannot give (no OS factor).
     PresenceUnavailable,
 }
 

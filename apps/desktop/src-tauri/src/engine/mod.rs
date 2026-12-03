@@ -3,8 +3,9 @@
 //! webview ([`wire`], [`ingest`], [`seq`]).
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+pub mod add_target;
 pub mod exception_command;
 pub mod ingest;
 pub mod launcher;
@@ -36,6 +37,7 @@ pub struct EngineHub {
     handle: Mutex<Option<SupervisorHandle>>,
     connector: Mutex<Option<Box<dyn Connector>>>,
     own_raptor: Option<PathBuf>,
+    write_mode: Arc<write_gate::SharedMode>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -55,6 +57,7 @@ impl EngineHub {
             handle: Mutex::new(None),
             connector: Mutex::new(Some(connector)),
             own_raptor,
+            write_mode: Arc::new(write_gate::SharedMode::new()),
         }
     }
 
@@ -64,7 +67,12 @@ impl EngineHub {
         if let Some(running) = handle.as_ref() {
             running.send(HubCmd::Watch(sink));
         } else if let Some(connector) = lock(&self.connector).take() {
-            *handle = Some(supervisor::spawn(connector, self.own_raptor.clone(), sink));
+            *handle = Some(supervisor::spawn_with_mode(
+                connector,
+                self.own_raptor.clone(),
+                sink,
+                Arc::clone(&self.write_mode),
+            ));
         }
     }
 
@@ -110,34 +118,57 @@ impl EngineHub {
         }
     }
 
-    /// Signature stub (US-DSK-001 T002).
+    /// What this window may do on the current connection; `ReadOnly` outside a session.
     #[must_use]
     pub fn write_mode(&self) -> write_gate::WriteMode {
-        write_gate::WriteMode::ReadOnly
+        self.write_mode.load()
     }
 
-    /// Signature stub (US-DSK-001 T002).
+    /// Checks a `repo_pick` and says where it goes: the folder dialog or a discovered candidate.
+    /// The order is id, gate, supervisor.
     ///
     /// # Errors
-    /// Stub: always `NotWatching`.
-    pub fn pick(&self, _candidate_id: Option<String>) -> Result<PickRoute, CommandError> {
-        Err(CommandError::NotWatching)
+    /// [`CommandError::InvalidParams`] for a bad `candidate_id`; [`CommandError::ReadOnly`] in a
+    /// read-only window; [`CommandError::NotWatching`] when no `watch` has started the supervisor.
+    pub fn pick(&self, candidate_id: Option<String>) -> Result<PickRoute, CommandError> {
+        if candidate_id.as_deref().is_some_and(|id| !valid_repo_id(id)) {
+            return Err(CommandError::InvalidParams);
+        }
+        write_gate::admit_read(self.write_mode(), "repo_pick")?;
+        if lock(&self.handle).is_none() {
+            return Err(CommandError::NotWatching);
+        }
+        Ok(candidate_id.map_or(PickRoute::Folder, PickRoute::Candidate))
     }
 
-    /// Signature stub (US-DSK-001 T002).
+    /// Sends the supervisor an order that already passed [`EngineHub::pick`] (or a test's own).
     ///
     /// # Errors
-    /// Stub: always `NotWatching`.
-    pub fn send_pick(&self, _cmd: HubCmd) -> Result<(), CommandError> {
-        Err(CommandError::NotWatching)
+    /// [`CommandError::NotWatching`] when there is no supervisor to take it.
+    pub fn send_pick(&self, cmd: HubCmd) -> Result<(), CommandError> {
+        match lock(&self.handle).as_ref() {
+            Some(running) if running.send(cmd) => Ok(()),
+            _ => Err(CommandError::NotWatching),
+        }
     }
 
-    /// Signature stub (US-DSK-001 T002).
+    /// Asks the supervisor to add the target `target_id`. This is the only way to queue a write:
+    /// the order carries the token that only the gate can mint.
     ///
     /// # Errors
-    /// Stub: always `NotWatching`.
-    pub fn repo_add(&self, _target_id: String) -> Result<(), CommandError> {
-        Err(CommandError::NotWatching)
+    /// [`CommandError::InvalidParams`] for a bad id; [`CommandError::ReadOnly`] or
+    /// [`CommandError::PresenceUnavailable`] when the gate refuses; [`CommandError::NotWatching`]
+    /// when no `watch` has started the supervisor.
+    pub fn repo_add(&self, target_id: String) -> Result<(), CommandError> {
+        if !valid_repo_id(&target_id) {
+            return Err(CommandError::InvalidParams);
+        }
+        let token = write_gate::admit(
+            self.write_mode(),
+            write_gate::WriteKind::PerAction,
+            "repo_add",
+        )?;
+        self.send_pick(HubCmd::RepoAdd { target_id, token })
     }
 
     /// Asks the supervisor to stop without waiting for its thread, so the process can exit while a
