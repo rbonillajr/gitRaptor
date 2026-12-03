@@ -632,6 +632,70 @@ el commit."
             "Este motor de GitRaptor no predice conflictos.",
             "Actualiza GitRaptor y reinicia la sesión.",
         ),
+        (E::InvalidBranch, Lang::En) => (
+            "Invalid branch name.",
+            "Use a new Git branch name, with no options or revisions.",
+        ),
+        (E::InvalidBranch, Lang::Es) => (
+            "Nombre de rama no válido.",
+            "Usa un nombre de rama nuevo de Git, sin opciones ni revisiones.",
+        ),
+        (E::BranchExists, Lang::En) => (
+            "A branch with that name, or one that clashes with it, already exists.",
+            "Choose another name; a branch is never reused.",
+        ),
+        (E::BranchExists, Lang::Es) => (
+            "Ya existe una rama con ese nombre o que choca con él.",
+            "Elige otro nombre; nunca se reutiliza una rama.",
+        ),
+        (E::PathExists, Lang::En) => (
+            "The path already exists.",
+            "Choose another branch name; a folder is never reused.",
+        ),
+        (E::PathExists, Lang::Es) => (
+            "La ruta ya existe.",
+            "Elige otro nombre de rama; nunca se reutiliza una carpeta.",
+        ),
+        (E::InvalidLocation, Lang::En) => (
+            "Not a valid location for a new worktree.",
+            "Tell the developer to check the path template and its folder.",
+        ),
+        (E::InvalidLocation, Lang::Es) => (
+            "Ubicación no válida para un worktree nuevo.",
+            "Avisa al desarrollador: revisa la plantilla de ruta y su carpeta.",
+        ),
+        (E::BaseUnconfirmed, Lang::En) => (
+            "The base branch is not confirmed.",
+            "The developer confirms the base branch from GitRaptor.",
+        ),
+        (E::BaseUnconfirmed, Lang::Es) => (
+            "La rama base no está confirmada.",
+            "El desarrollador confirma la rama base desde GitRaptor.",
+        ),
+        (E::BaseMissing, Lang::En) => (
+            "The base branch does not exist locally.",
+            "The developer creates it or checks it in GitRaptor.",
+        ),
+        (E::BaseMissing, Lang::Es) => (
+            "La rama base no existe en local.",
+            "El desarrollador la crea o la revisa en GitRaptor.",
+        ),
+        (E::NoFreeSpace, Lang::En) => (
+            "Too little free space on the new worktree's disk.",
+            "Tell the developer to free space on that disk.",
+        ),
+        (E::NoFreeSpace, Lang::Es) => (
+            "Queda poco espacio libre en el disco del worktree nuevo.",
+            "Avisa al desarrollador: libera espacio en ese disco.",
+        ),
+        (E::RepoWorktreeLimit, Lang::En) => (
+            "This repo already has the maximum number of worktrees created by agents.",
+            "Ask the developer to remove one or raise worktree.agentRepoLimit.",
+        ),
+        (E::RepoWorktreeLimit, Lang::Es) => (
+            "Este repo ya tiene el máximo de worktrees creados por agentes.",
+            "Pide al desarrollador que borre alguno o que suba worktree.agentRepoLimit.",
+        ),
         (E::TooManyPaths, lang) => {
             return match lang {
                 Lang::En => (
@@ -717,10 +781,17 @@ mod confirmation_tests;
 #[path = "messages_create_worktree_tests.rs"]
 mod create_worktree_tests;
 
-/// The fixed `next` of a `create_worktree` answer (D7): no marker, no name. Signature stub.
-#[allow(dead_code)]
-pub fn create_worktree_next(_lang: Lang) -> &'static str {
-    ""
+/// The fixed `next` of a `create_worktree` answer: no marker and no name, so no untrusted text
+/// ever enters the sentence.
+pub fn create_worktree_next(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => {
+            "This session stays in its worktree; to work in the new one, open an agent session in that folder."
+        }
+        Lang::Es => {
+            "Esta sesión sigue en su worktree; para trabajar en el nuevo, abre una sesión del agente en esa carpeta."
+        }
+    }
 }
 
 #[cfg(test)]

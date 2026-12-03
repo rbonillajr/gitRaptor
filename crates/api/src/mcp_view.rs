@@ -135,10 +135,26 @@ pub enum McpToolError {
     OtherSessionPresent,
     /// The engine does not offer the conflict prediction.
     PredictionUnavailable,
+    /// The branch name is not valid for an agent. No params.
+    InvalidBranch,
+    /// A branch with that name, or one that clashes with it, exists. No params.
+    BranchExists,
+    /// The new worktree's path already exists. No params.
+    PathExists,
+    /// The template's location cannot hold a new worktree. No params.
+    InvalidLocation,
+    /// The base branch is not confirmed. No params.
+    BaseUnconfirmed,
+    /// The confirmed base branch has no local ref. No params.
+    BaseMissing,
+    /// Too little free space on the new worktree's disk. No params.
+    NoFreeSpace,
+    /// The repo has the most worktrees agents may create. No params.
+    RepoWorktreeLimit,
 }
 
 impl McpToolError {
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 42] = [
         Self::RepoNotEnabled,
         Self::NotInObservedWorktree,
         Self::RepoUnavailable,
@@ -173,6 +189,14 @@ impl McpToolError {
         Self::PathIgnored,
         Self::OtherSessionPresent,
         Self::PredictionUnavailable,
+        Self::InvalidBranch,
+        Self::BranchExists,
+        Self::PathExists,
+        Self::InvalidLocation,
+        Self::BaseUnconfirmed,
+        Self::BaseMissing,
+        Self::NoFreeSpace,
+        Self::RepoWorktreeLimit,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -211,6 +235,14 @@ impl McpToolError {
             Self::PathIgnored => "path-ignored",
             Self::OtherSessionPresent => "other-session-present",
             Self::PredictionUnavailable => "prediction-unavailable",
+            Self::InvalidBranch => "invalid-branch",
+            Self::BranchExists => "branch-exists",
+            Self::PathExists => "path-exists",
+            Self::InvalidLocation => "invalid-location",
+            Self::BaseUnconfirmed => "base-unconfirmed",
+            Self::BaseMissing => "base-missing",
+            Self::NoFreeSpace => "no-free-space",
+            Self::RepoWorktreeLimit => "repo-worktree-limit",
         }
     }
 }
@@ -314,13 +346,18 @@ pub struct McpCommitView {
     pub operation_id: String,
 }
 
-/// `create_worktree`'s answer: field allowlist (ADR-MCP-001 § 5). Signature stub (T001): the
-/// fields `session_worktree`, `operation_id` and `next` are still missing.
+/// `create_worktree`'s answer: field allowlist (ADR-MCP-001 § 5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct McpCreateWorktreeView {
+    /// The new worktree's canonical path; a path is not a name, so it is never trimmed.
     pub path: Untrusted,
     pub branch: UntrustedName,
+    /// Folder name of the session's worktree, which does not change.
+    pub session_worktree: UntrustedName,
+    pub operation_id: String,
+    /// Fixed text in the session's language; no placeholders.
+    pub next: String,
 }
 
 /// Gaps listed, the most recent ones, and the window they must touch.
@@ -919,7 +956,15 @@ mod tests {
             | McpToolError::TooManyPaths
             | McpToolError::PathIgnored
             | McpToolError::OtherSessionPresent
-            | McpToolError::PredictionUnavailable => McpToolError::ALL.contains(&c),
+            | McpToolError::PredictionUnavailable
+            | McpToolError::InvalidBranch
+            | McpToolError::BranchExists
+            | McpToolError::PathExists
+            | McpToolError::InvalidLocation
+            | McpToolError::BaseUnconfirmed
+            | McpToolError::BaseMissing
+            | McpToolError::NoFreeSpace
+            | McpToolError::RepoWorktreeLimit => McpToolError::ALL.contains(&c),
         };
         assert!(McpToolError::ALL.into_iter().all(listed));
         for s in [
