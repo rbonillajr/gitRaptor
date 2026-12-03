@@ -98,8 +98,8 @@ fn dsk002_cmds_both_commands_are_listed_in_the_handler_and_the_capability() {
     }
     assert_eq!(
         listed.len(),
-        7,
-        "DSK002-CMDS: commands.json is the seven commands, got {listed:?}"
+        9,
+        "DSK002-CMDS: commands.json is the nine commands (US-DSK-001 five plus the two autostart), got {listed:?}"
     );
 }
 

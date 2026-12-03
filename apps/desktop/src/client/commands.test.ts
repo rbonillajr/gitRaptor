@@ -113,7 +113,7 @@ describe("D7-WIRE guard_blocks (DS-US-DSK-007 T003)", () => {
 
 describe("US-DSK-001 repo commands", () => {
   it("COMMANDS is the closed list of nine", () => {
-    expect([...COMMANDS]).toEqual(["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add", "engine_autostart", "engine_autostart_offer"]);
+    expect([...COMMANDS]).toEqual(["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add", "engine_autostart_offer", "engine_autostart"]);
   });
 
   it('call("repo_pick", {}) sends no path and no candidate', async () => {
