@@ -6,7 +6,7 @@ status: accepted
 accepted: 2026-10-04
 date: 2026-10-03
 created: 2026-10-03
-updated: 2026-10-28
+updated: 2026-12-03
 deciders: [Rene Bonilla]
 domain: GRP
 feature: motor-local
@@ -318,3 +318,18 @@ La regla de solo lectura (Validación 9) no cambia: el sondeo abre los archivos 
 **Decisión del orquestador (2026-10-28), validada por Arquitecto y PO** (Q-CKP-55). Origen: [DS-US-CKP-013](../../requirements/features/cockpit/dev-specs/US-CKP-013-abrir-en-editor.md) K6. Precisa la sección `cockpit` (Enmienda 2026-10-04, Cockpit). El `status` sigue en `accepted`.
 
 - El "Valor que no sirve" de `cockpit.editor` lo aplica el daemon al usarlo (el cargador de `crates/policy` no depende de `crates/api`), por nivel: un local rechazado deja paso al perfil.
+
+## Enmienda (2026-12-03, US-MCP-019)
+
+Origen: [DS-US-MCP-019](../../requirements/features/mcp/dev-specs/US-MCP-019-dev-spec.md) D2 y D18 (enmienda E5). **Decisión del orquestador (2026-10-21 y 2026-11-21), validada por Arquitecto** (D2, también por PO; D18, también por security-review). Precisa la sección `cockpit` (Enmienda (2026-10-04, Cockpit)) y añade la sección `worktree`. No cambia el formato, la precedencia ni las demás secciones. El `status` sigue en `accepted`.
+
+| Cambio | Dónde | Fuente |
+|---|---|---|
+| La "lista cerrada" de marcadores de `cockpit.worktreePathTemplate` queda escrita: `~/` (solo al principio: el home del usuario del daemon), `<padre>`, `<repo>` y `<rama>` (saneada). Ni variables, ni `~usuario`, ni comodines, ni `..`. Por defecto, `<padre>/<repo>-<rama>` (la `<rama-saneada>` de la tabla de 2026-10-04). Un valor que no se interpreta se descarta con diagnóstico y rige el defecto; la forma final de la ruta la valida el daemon (ADR-CKP-002, Enmienda (2026-12-03, US-MCP-019)) | Sección `cockpit` | D2; BR-CKP-VAL-001; Q-MCP-40 |
+| Sección nueva `worktree` con la clave `worktree.agentRepoLimit`, admitida solo en perfil y local; en el equipo se ignora con diagnóstico, como las de `cockpit`, para que un repo clonado no suba su propio techo | Estructura; Precedencia | D18 (H-01) |
+
+| Clave | Tipo | Niveles admitidos | Por defecto | Regla |
+|---|---|---|---|---|
+| `worktree.agentRepoLimit` | entero de 1 a 256 | Perfil y local | 32 | Máximo de worktrees creados por agentes que siguen existiendo en un repo, contado desde el oplog (ADR-MCP-001 § 6). Fuera de rango se descarta con diagnóstico y rige el defecto |
+
+DS-US-MCP-019 D14 fija también `worktree.agentLimit` (tope por sesión de agente, de 1 a 64, 8 por defecto, mismos niveles). Entra en esta sección con US-GRP-024, que la construye.
