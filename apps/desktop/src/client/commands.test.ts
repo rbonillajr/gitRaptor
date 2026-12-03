@@ -112,8 +112,8 @@ describe("D7-WIRE guard_blocks (DS-US-DSK-007 T003)", () => {
 });
 
 describe("US-DSK-001 repo commands", () => {
-  it("COMMANDS is the closed list of seven", () => {
-    expect([...COMMANDS]).toEqual(["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add"]);
+  it("COMMANDS is the closed list of nine", () => {
+    expect([...COMMANDS]).toEqual(["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add", "engine_autostart_offer", "engine_autostart"]);
   });
 
   it('call("repo_pick", {}) sends no path and no candidate', async () => {
@@ -138,5 +138,31 @@ describe("US-DSK-001 repo commands", () => {
       { cmd: "repo_pick", args: { params: { candidateId: "c7" } } },
       { cmd: "repo_add", args: { params: { targetId: "t3" } } },
     ]);
+  });
+});
+
+describe("DSK002-CMDS autostart commands (TS-DSK-002 T007)", () => {
+  it('DSK002-CMDS: call("engine_autostart_offer", {}) invokes it with { params: {} }', async () => {
+    expect(COMMANDS, "engine_autostart_offer must be a declared command").toContain("engine_autostart_offer");
+    const seen: { cmd: string; args: unknown }[] = [];
+    mockIPC((cmd, args) => {
+      seen.push({ cmd, args });
+      return { offer: "offered", reason: null };
+    });
+    const result = await (call as (c: string, p: unknown) => Promise<unknown>)("engine_autostart_offer", {});
+    expect(seen).toEqual([{ cmd: "engine_autostart_offer", args: { params: {} } }]);
+    expect(result).toEqual({ offer: "offered", reason: null });
+  });
+
+  it('DSK002-CMDS: call("engine_autostart", { enable }) invokes it with { params: { enable } }', async () => {
+    expect(COMMANDS, "engine_autostart must be a declared command").toContain("engine_autostart");
+    const seen: { cmd: string; args: unknown }[] = [];
+    mockIPC((cmd, args) => {
+      seen.push({ cmd, args });
+      return { registered: true };
+    });
+    const result = await (call as (c: string, p: unknown) => Promise<unknown>)("engine_autostart", { enable: true });
+    expect(seen).toEqual([{ cmd: "engine_autostart", args: { params: { enable: true } } }]);
+    expect(result).toEqual({ registered: true });
   });
 });

@@ -1,1 +1,1 @@
-["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add"]
+["app_info", "engine_watch", "engine_retry", "fleet_open", "guard_blocks", "repo_pick", "repo_add", "engine_autostart_offer", "engine_autostart"]

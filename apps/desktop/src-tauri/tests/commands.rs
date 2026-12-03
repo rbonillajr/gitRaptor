@@ -25,9 +25,11 @@ use tauri::ipc::InvokeBody;
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
-/// The closed list after US-DSK-001, sorted as `commands_json` returns it.
-const SEVEN_COMMANDS: [&str; 7] = [
+/// The closed list after US-DSK-001 and TS-DSK-002, sorted as `commands_json` returns it.
+const NINE_COMMANDS: [&str; 9] = [
     "app_info",
+    "engine_autostart",
+    "engine_autostart_offer",
     "engine_retry",
     "engine_watch",
     "fleet_open",
@@ -215,8 +217,8 @@ fn rejects<P: serde::de::DeserializeOwned>(body: Value) {
 fn d3_cmds_engine_commands_are_listed_and_allowed() {
     assert_eq!(
         commands_json(),
-        SEVEN_COMMANDS,
-        "D3-CMDS: commands.json is exactly the seven commands (app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add)"
+        NINE_COMMANDS,
+        "D3-CMDS: commands.json is exactly the nine commands (app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add, engine_autostart, engine_autostart_offer)"
     );
     let text = std::fs::read_to_string(Path::new(ROOT).join("capabilities/main.json")).unwrap();
     let cap: Value = serde_json::from_str(&text).unwrap();
@@ -287,8 +289,8 @@ fn d3_cmds_engine_retry_needs_start_rejects_unknown_fields_and_is_not_watching_a
 fn fleet_open_is_in_the_closed_list_and_the_capability() {
     assert_eq!(
         commands_json(),
-        SEVEN_COMMANDS,
-        "D4-CMD: commands.json is exactly the seven commands (no relaxed contains)"
+        NINE_COMMANDS,
+        "D4-CMD: commands.json is exactly the nine commands (no relaxed contains)"
     );
     assert!(
         command_fns().iter().any(|c| c == "fleet_open"),
@@ -416,8 +418,8 @@ fn the_graph_adds_no_ipc_command() {
 fn guard_blocks_is_in_the_closed_list_and_the_capability() {
     assert_eq!(
         commands_json(),
-        SEVEN_COMMANDS,
-        "D7-WIRE: commands.json is exactly the seven commands, with guard_blocks (no relaxed 'contains')"
+        NINE_COMMANDS,
+        "D7-WIRE: commands.json is exactly the nine commands, with guard_blocks (no relaxed 'contains')"
     );
     assert_eq!(
         command_fns(),
@@ -537,7 +539,7 @@ fn permissions() -> Vec<String> {
 fn repo_commands_are_in_the_closed_list_and_the_capability() {
     assert_eq!(
         commands_json(),
-        SEVEN_COMMANDS,
+        NINE_COMMANDS,
         "W2: commands.json is exactly app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add"
     );
     assert_eq!(
@@ -546,7 +548,7 @@ fn repo_commands_are_in_the_closed_list_and_the_capability() {
         "W2: the #[tauri::command] fns of src/commands are exactly the list (async ones included)"
     );
     let perms = permissions();
-    let expected: Vec<String> = SEVEN_COMMANDS
+    let expected: Vec<String> = NINE_COMMANDS
         .iter()
         .map(|c| format!("allow-{}", c.replace('_', "-")))
         .collect();
@@ -568,7 +570,7 @@ fn repo_commands_are_in_the_closed_list_and_the_capability() {
     assert_eq!(
         allow.len(),
         expected.len(),
-        "W2: capability main allows exactly the seven commands: {allow:?}"
+        "W2: capability main allows exactly the nine commands: {allow:?}"
     );
     let handler = std::fs::read_to_string(Path::new(ROOT).join("src/commands/mod.rs")).unwrap();
     for registered in ["repo_pick::repo_pick", "write::repo_add::repo_add"] {

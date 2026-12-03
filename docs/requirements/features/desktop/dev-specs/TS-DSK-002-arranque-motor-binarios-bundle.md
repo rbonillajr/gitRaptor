@@ -4,7 +4,7 @@ title: "Dev Spec — Arranque del motor desde la app y binarios del motor en el 
 type: dev-spec
 status: partially-implemented
 created: 2026-11-08
-updated: 2026-11-09
+updated: 2026-11-10
 story: TS-DSK-002
 feature: desktop
 domain: GRP
@@ -61,7 +61,7 @@ tags: [desktop, dep-dsk-5, ensure, connector, bundle-connector, externalbin, dmg
 
 # DS-TS-DSK-002 · Arranque del motor desde la app y binarios del motor en el bundle
 
-> Implementado en: PR #334 (T001 a T006). Pendiente: T007, T008 y T009. Ajustes de la implementación (A1 a A4, sin cambiar nombres ni firmas): [`ts-dsk-002-engine-link.prep.md`](../../../../dev-briefs/ts-dsk-002-engine-link.prep.md).
+> Implementado en: PR #334 (T001 a T006) y PR #387 (T007 y T008). Pendiente: T009 (verificación manual en macOS; guion en [`ts-dsk-002-t009-verificacion-macos.md`](../../../../dev-briefs/ts-dsk-002-t009-verificacion-macos.md)). Ajustes de la implementación (A1 a A4, sin cambiar nombres ni firmas): [`ts-dsk-002-engine-link.prep.md`](../../../../dev-briefs/ts-dsk-002-engine-link.prep.md).
 
 ## Contexto rápido
 
@@ -359,7 +359,7 @@ graph LR
 **Pasos**
 1. `tauri.release.conf.json` exactamente: `{"bundle": {"externalBin": ["binaries/raptor", "binaries/raptor-mcp"], "targets": ["dmg"], "macOS": {"signingIdentity": "-"}}}`. Ninguna otra clave (V2, M-1).
 2. `stage-sidecars.sh <target-triple> <carpeta-con-binarios>`: copia `raptor` y `raptor-mcp` a `apps/desktop/src-tauri/binaries/raptor-<triple>` y `raptor-mcp-<triple>`, con `chmod 755`; falla si falta alguno.
-3. Job `desktop-app` en `release.yml` (`name: desktop app (aarch64-apple-darwin)`), `needs: [plan, build]`, `runs-on: macos-latest`, permisos `contents: read`, sin restaurar caché: `download-artifact` de `archive-aarch64-apple-darwin`; extraer `raptor` y `raptor-mcp` del `.tar.gz`; `stage-sidecars.sh aarch64-apple-darwin <carpeta>`; `pnpm/action-setup` y `setup-node` (Node 22, sin caché); `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm audit`; `rustup show`; `pnpm --filter @gitraptor/desktop exec tauri build --target aarch64-apple-darwin --bundles dmg --config src-tauri/tauri.release.conf.json`; renombrar el `.dmg` a `GitRaptor-<versión>-aarch64-apple-darwin.dmg` (versión de `needs.plan.outputs`); `hdiutil attach -nobrowse -readonly`, comprobar que `GitRaptor.app/Contents/MacOS/raptor --version` y `raptor-mcp --version` dan la versión, `hdiutil detach`; `upload-artifact` `archive-desktop-aarch64-apple-darwin`.
+3. Job `desktop-app` en `release.yml` (`name: desktop app (aarch64-apple-darwin)`), `needs: [plan, build]`, `runs-on: macos-latest`, permisos `contents: read`, sin restaurar caché: `download-artifact` de `archive-aarch64-apple-darwin`; extraer `raptor` y `raptor-mcp` del `.tar.gz`; `stage-sidecars.sh aarch64-apple-darwin <carpeta>`; `pnpm/action-setup` y `setup-node` (Node 22, sin caché); `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm audit`; `rustup show`; `pnpm --filter @gitraptor/desktop exec tauri build --target aarch64-apple-darwin --bundles dmg --config src-tauri/tauri.release.conf.json`; renombrar el `.dmg` a `GitRaptor-<versión>-aarch64-apple-darwin.dmg` (versión de `needs.plan.outputs`); `hdiutil attach -nobrowse -readonly`, comprobar que `GitRaptor.app/Contents/MacOS/raptor --version` da la versión y que `raptor-mcp` está y lleva esa versión como literal (`grep -a -F`); **nunca se ejecuta `raptor-mcp`: no tiene `--version` y arrancaría el motor (NFR-01).** _Decisión del orquestador (2026-11-10), hallada por el revisor; enmienda del paso original_, `hdiutil detach`; `upload-artifact` `archive-desktop-aarch64-apple-darwin`.
 4. `assemble` añade `desktop-app` a `needs`; su `download-artifact` ya baja todos los `archive-*`.
 5. `select-assets.sh` adjunta en las alphas `GitRaptor-<versión>-aarch64-apple-darwin.dmg` y su `.sha256`; `select-assets.test.sh` lo cubre.
 
@@ -545,3 +545,4 @@ macOS (T009, job `desktop-app`) y ubuntu (job `desktop`). `executable_of` en Lin
 | G1 | La Fuera de alcance de DS-US-DSK-003 comprueba que `src/engine` no lanza procesos; `engine/launcher.rs` y `engine/autostart.rs` sí lo hacen. Esa comprobación debe excluir esos dos archivos | Ajustar la puerta en DS-US-DSK-003 | Autor de US-DSK-003 |
 | G2 | DS-US-DSK-003 T002 crea `engine/mod.rs` y `link.rs`; con esta Dev Spec pasan a `MODIFY` y US-DSK-003 solo añade `supervisor`, `wire`, `seq` y `EngineHub` | Ajustar sus rutas | Autor de US-DSK-003 |
 | G3 | ~~Antigüedad de `tauri-plugin-dialog`~~. **Cerrado (2026-11-08, orquestador)**: 2.8.4 salió el 2026-10-28 (11 días, por debajo de la cuarentena de 14 días); se fija `=2.8.3` (2026-10-14), comprobado en crates.io | — | Orquestador |
+| G4 | **Decisión del orquestador (2026-12-03), validada por Arquitecto.** Tras el rebase sobre US-DSK-001 (PR #386), `engine_autostart` queda **fuera** de la puerta de escritura (`WRITE_COMMANDS`, `commands/write/`): esa puerta cubre las escrituras a repos por el ejecutor del daemon (NFR-01, Guardrails, prueba de presencia). El autoarranque no toca ningún repo ni llama al daemon; su control es el diálogo nativo del backend y la oferta recalculada tras el «Sí» (NFR-02: argv fijo `daemon enable\|disable`, sin shell). La lista cerrada pasa a nueve comandos. Pendiente: enmienda de ADR-GRP-017 («efectos locales del SO, fuera de la puerta de escritura») | Enmendar la ADR | Arquitecto |
