@@ -221,6 +221,8 @@ pub struct StepOutput {
     pub git_output: Option<String>,
     /// The commit the step made, read under the repo's lock (`commit` only).
     pub new_commit: Option<NewCommit>,
+    /// The canonical path of the worktree the step made (`create-worktree` only).
+    pub created_worktree: Option<std::path::PathBuf>,
 }
 
 /// The commit a step made, read under the repo's lock. Paths are repo text.
