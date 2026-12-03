@@ -11,14 +11,14 @@
     ]
   },
   "suite": {
-    "command": "node tools/test/nextest-junit.mjs"
+    "command": "node tools/test/nextest-junit.mjs -p gitraptor-api -p gitraptor-core -p gitraptor-policy -p gitraptor-cli -p gitraptor-mcp"
   },
   "layers": {
     "runtime": {
       "commands": [
         {
           "id": "suite",
-          "cmd": "node tools/test/nextest-junit.mjs"
+          "cmd": "node tools/test/nextest-junit.mjs -p gitraptor-api -p gitraptor-core -p gitraptor-policy -p gitraptor-cli -p gitraptor-mcp"
         }
       ],
       "report": "target/nextest/ci/junit-paths.xml"
