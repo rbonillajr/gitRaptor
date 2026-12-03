@@ -529,7 +529,7 @@ apps/desktop/
 │       ├── commands.rs                       ← MODIFY (T001, T002)
 │       ├── engine_wire.rs                    ← MODIFY (T003)
 │       ├── fleet_supervisor_review.rs        ← MODIFY (T003)
-│       └── support/fake_daemon.rs            ← MODIFY (T003)
+│       └── support/fake_daemon.rs            ← ya escrito y congelado (T003)
 ├── tests/fixtures/engine-messages.json       ← MODIFY (T003)
 └── src/
     ├── client/{engine-types,commands,queries}.ts, commands.test.ts   ← MODIFY (T004)
