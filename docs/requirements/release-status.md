@@ -4,7 +4,7 @@
 
 > **Archivo generado, no editar a mano.** Sale del frontmatter (`status`) y de la sección "Estado de la implementación" de cada ficha (US, TS, INF, SPIKE y TD) de `docs/requirements/features/`. Para cambiar un estado, edita la ficha y regenera con `node tools/status/release-status.mjs`. El CI (docs-lint) falla si este archivo no coincide con lo que genera el script.
 
-Última actualización de una ficha: 2026-11-21.
+Última actualización de una ficha: 2026-12-02.
 
 ## Totales por estado
 
@@ -12,8 +12,8 @@
 |---|---|
 | Implementado (`implemented`) | 88 |
 | Hecho (`done`) | 3 |
-| Implementado en parte (`partially-implemented`) | 27 |
-| Listo (`ready`) | 31 |
+| Implementado en parte (`partially-implemented`) | 28 |
+| Listo (`ready`) | 30 |
 | Borrador (`draft`) | 64 |
 | Bloqueado (`blocked`) | 1 |
 | **Total** | **214** |
@@ -23,7 +23,7 @@
 | Feature | Implementado | Hecho | Implementado en parte | Listo | Borrador | Bloqueado | Total |
 |---|---|---|---|---|---|---|---|
 | [cockpit](#cockpit) | 17 | 0 | 5 | 3 | 14 | 1 | 40 |
-| [desktop](#desktop) | 7 | 0 | 1 | 15 | 0 | 0 | 23 |
+| [desktop](#desktop) | 7 | 0 | 2 | 14 | 0 | 0 | 23 |
 | [guardrails](#guardrails) | 14 | 0 | 7 | 1 | 3 | 0 | 25 |
 | [mcp](#mcp) | 8 | 0 | 4 | 3 | 13 | 0 | 28 |
 | [motor-local](#motor-local) | 22 | 2 | 9 | 2 | 16 | 0 | 51 |
@@ -79,7 +79,7 @@
 
 ### desktop
 
-23 fichas: 7 implementado, 1 implementado en parte, 15 listo.
+23 fichas: 7 implementado, 2 implementado en parte, 14 listo.
 
 | Id | Título | Estado | Implementado en | Pendientes |
 |---|---|---|---|---|
@@ -91,9 +91,9 @@
 | [US-DSK-007](features/desktop/user-stories/US-DSK-007-bloqueo-explicado.md) | El usuario entiende por qué GitRaptor frenó una operación y cómo hacerla a conciencia | Implementado (`implemented`) | — | — |
 | [US-DSK-008](features/desktop/user-stories/US-DSK-008-conflictos-previstos.md) | El usuario ve qué agentes van a chocar antes de que choquen y en qué archivos | Implementado (`implemented`) | — | — |
 | [TS-DSK-002](features/desktop/technical-stories/TS-DSK-002-arranque-motor-binarios-bundle.md) | Arranque del motor desde la app y binarios del motor dentro del bundle | Implementado en parte (`partially-implemented`) | — | — |
+| [US-DSK-001](features/desktop/user-stories/US-DSK-001-anadir-repo-sin-terminal.md) | El novato añade su repo a GitRaptor desde la app sin abrir una terminal | Implementado en parte (`partially-implemented`) | — | — |
 | [SPIKE-DSK-001](features/desktop/technical-stories/SPIKE-DSK-001-identidad-firmada-app.md) | Verificar en el daemon la firma de la app de escritorio desde su audit token sin romper unsafe_code = forbid | Listo (`ready`) | — | — |
 | [SPIKE-DSK-002](features/desktop/technical-stories/SPIKE-DSK-002-lanzamiento-por-agente.md) | Detectar que un agente lanzó la app de escritorio con open -a (evento oapp y keySenderPIDAttr) | Listo (`ready`) | — | — |
-| [US-DSK-001](features/desktop/user-stories/US-DSK-001-anadir-repo-sin-terminal.md) | El novato añade su repo a GitRaptor desde la app sin abrir una terminal | Listo (`ready`) | — | — |
 | [US-DSK-002](features/desktop/user-stories/US-DSK-002-proteger-repo-con-un-clic.md) | El novato protege su repo con un clic, sabe qué se instaló y puede quitarlo | Listo (`ready`) | — | — |
 | [US-DSK-006](features/desktop/user-stories/US-DSK-006-deshacer-de-un-boton.md) | El usuario deshace con un botón lo que hizo un agente o él mismo, y puede rehacerlo | Listo (`ready`) | — | — |
 | [US-DSK-009](features/desktop/user-stories/US-DSK-009-diff-visual.md) | El usuario revisa en la app qué cambió en una copia de trabajo o en un commit | Listo (`ready`) | — | — |
@@ -436,7 +436,7 @@ Hitos según [`release-plan.md`](release-plan.md) y el campo `milestone` de las 
 
 ### M2-UI
 
-11 fichas: 7 implementado, 1 implementado en parte, 3 listo.
+11 fichas: 7 implementado, 2 implementado en parte, 2 listo.
 
 | Id | Título | Estado | Implementado en | Pendientes |
 |---|---|---|---|---|
@@ -448,7 +448,7 @@ Hitos según [`release-plan.md`](release-plan.md) y el campo `milestone` de las 
 | [US-DSK-007](features/desktop/user-stories/US-DSK-007-bloqueo-explicado.md) | El usuario entiende por qué GitRaptor frenó una operación y cómo hacerla a conciencia | Implementado (`implemented`) | — | — |
 | [US-DSK-008](features/desktop/user-stories/US-DSK-008-conflictos-previstos.md) | El usuario ve qué agentes van a chocar antes de que choquen y en qué archivos | Implementado (`implemented`) | — | — |
 | [TS-DSK-002](features/desktop/technical-stories/TS-DSK-002-arranque-motor-binarios-bundle.md) | Arranque del motor desde la app y binarios del motor dentro del bundle | Implementado en parte (`partially-implemented`) | — | — |
-| [US-DSK-001](features/desktop/user-stories/US-DSK-001-anadir-repo-sin-terminal.md) | El novato añade su repo a GitRaptor desde la app sin abrir una terminal | Listo (`ready`) | — | — |
+| [US-DSK-001](features/desktop/user-stories/US-DSK-001-anadir-repo-sin-terminal.md) | El novato añade su repo a GitRaptor desde la app sin abrir una terminal | Implementado en parte (`partially-implemented`) | — | — |
 | [US-DSK-002](features/desktop/user-stories/US-DSK-002-proteger-repo-con-un-clic.md) | El novato protege su repo con un clic, sabe qué se instaló y puede quitarlo | Listo (`ready`) | — | — |
 | [US-DSK-006](features/desktop/user-stories/US-DSK-006-deshacer-de-un-boton.md) | El usuario deshace con un botón lo que hizo un agente o él mismo, y puede rehacerlo | Listo (`ready`) | — | — |
 
@@ -550,6 +550,12 @@ La TUI ofrece observar el repo en el que se abre y, fuera de un repo, lleva a lo
 ### [TS-DSK-002](features/desktop/technical-stories/TS-DSK-002-arranque-motor-binarios-bundle.md)
 
 Arranque del motor desde la app y binarios del motor dentro del bundle
+
+- *La ficha no lista los pendientes en "Estado de la implementación".*
+
+### [US-DSK-001](features/desktop/user-stories/US-DSK-001-anadir-repo-sin-terminal.md)
+
+El novato añade su repo a GitRaptor desde la app sin abrir una terminal
 
 - *La ficha no lista los pendientes en "Estado de la implementación".*
 
