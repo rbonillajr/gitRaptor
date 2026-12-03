@@ -6,7 +6,7 @@ status: accepted
 accepted: 2026-10-05
 date: 2026-10-05
 created: 2026-10-05
-updated: 2026-11-12
+updated: 2026-12-03
 deciders: [Orquestador (delegación de Rene Bonilla, 2026-10-04)]
 domain: MCP
 feature: mcp
@@ -647,3 +647,34 @@ Origen: [DS-TS-GRP-010](../../requirements/features/motor-local/dev-specs/TS-GRP
 - **Redo por el perfil `mcp`, solo del propio undo (D14). Enmienda Q-MCP-11.** `timemachine.redo` se ofrece al perfil `mcp`: con las reglas de permiso del redo (ADR-TMC-005), un agente solo rehace un undo cuyo solicitante y dueños son de su propia sesión; otro caso da `other-actor`. `raptor-mcp` no gana herramienta (el catálogo de § 4.1 no cambia): el redo llega por la CLI que lanza el agente. Restaurar y el timeline completo siguen solo en CLI/TUI del desarrollador. Oráculo bajo aceptado: `nothing-to-redo` frente a `other-actor` revela que hay un undo pendiente de otro actor en el propio worktree habilitado, el mismo patrón que el undo.
 - **Riesgos residuales de S-01 (Enmienda 2026-10-08, US-MCP-008, condición C4)**: caducan con TS-GRP-010 en `main`. El de la CLI y el cliente directo que esquivaban el cubo de escrituras queda cerrado por D8 y D13; el de las lecturas queda en la cota de D9 de § 6 (S-03 completo, puerta de M4).
 - **Fuera de esta enmienda, anotado**: los atajos de prueba de TS-GRP-010 (D3, D3-bis, D4) solo existen en builds de depuración; el flujo de release debe rechazar un artefacto compilado con `debug_assertions` (condición de seguridad sin dueña todavía).
+
+## Enmienda (2026-12-03, US-MCP-019)
+
+Origen: [DS-US-MCP-019](../../requirements/features/mcp/dev-specs/US-MCP-019-dev-spec.md) D5, D7, D11 y D18 (enmienda E5). **Decisión del orquestador (2026-10-21 y 2026-11-21), validada por Arquitecto** (D7 y D11, también por PO; D18, también por security-review). Precisa § 5 y § 6. El `status` sigue en `accepted`.
+
+**§ 5, códigos de `create_worktree`** (D5, D11, D17, D18): ninguno lleva `params`, así que ningún rechazo repite la rama ni la ruta.
+
+| Código MCP | Familia | Motivo del canal (`-32014`) | Cuándo |
+|---|---|---|---|
+| `invalid-branch` | Validación, como `invalid-text` | `invalid-branch`, o antes en `raptor-mcp` | Nombre de rama no válido; para un agente, también fuera de `[A-Za-z0-9._/-]` o dentro de `gitraptor/` |
+| `branch-exists` | Precondiciones | `branch-exists` | Ya existe una rama con ese nombre o que choca con él (variante de mayúsculas ASCII o conflicto de carpeta) |
+| `path-exists` | Precondiciones | `new-path-exists` | Ya hay algo en la ruta que da la plantilla |
+| `invalid-location` | Precondiciones | `new-path-refused` | La ubicación no sirve: enlace simbólico en el padre de la plantilla, padre no privado, dentro de una raíz protegida o repo bare |
+| `base-unconfirmed` | Precondiciones (ya existía) | `base-unconfirmed` | Sin rama base confirmada |
+| `base-missing` | Precondiciones | `base-missing` | Base confirmada sin `refs/heads/<base>` local. Acción: «el desarrollador la crea o la revisa en GitRaptor». Nunca se parte de `refs/remotes/*` ni se hace fetch (BR-MCP-CONS-002) |
+| `no-free-space` | Límites | `no-free-space` | El volumen de la ruta nueva está por debajo del suelo de espacio libre (§ 6) |
+| `repo-worktree-limit` | Límites | `repo-worktree-limit` | El repo llegó al techo de worktrees creados por agentes (§ 6) |
+
+`McpToolError::ALL` pasa a 42 códigos. Un paso que falla tras el previo sigue llegando como `failed-unchanged` o `failed-changed` (US-MCP-009).
+
+**§ 5, la ruta creada no es un nombre** (D7, L-03): la respuesta de éxito lleva la ruta completa como `Untrusted`, sin el tope de 100 caracteres de los nombres. `session_worktree` (el worktree de la sesión) es un campo aparte y el aviso `next` es un texto fijo sin marcadores, así que ningún texto no confiable entra en una frase.
+
+**§ 6, límites**:
+
+| Límite | Valor | Motivo |
+|---|---|---|
+| Ruta en la respuesta de `create_worktree` | Una ruta de más de 1.024 bytes se rechaza al preparar (`invalid-location`), así que nunca viaja recortada. Sustituye, para esta ruta, el "con `truncated`" de la fila "Ruta en la respuesta" | D7: un agente no puede abrir una sesión en una ruta recortada |
+| Espacio libre para un worktree de agente | Suelo de SEC-TMC-12, máx(5 GiB, 5 %), en el volumen del padre de la ruta nueva, al preparar y bajo el cerrojo → `no-free-space` | D18 (H-01). DS-US-GRP-024 D8 lo extiende a toda capa y ruta |
+| Worktrees creados por agentes en un repo | Techo durable de los que siguen existiendo, contado desde el oplog: `worktree.agentRepoLimit` (32 por defecto; clave en ADR-GRP-007) → `repo-worktree-limit` | D18 (H-01): el cubo de escrituras limita el ritmo, no el total; un contador en memoria se pondría a cero con un reinicio |
+
+El suelo y el techo solo se aplican con capa `mcp` o perfil `mcp`; la capa `cockpit` sin perfil `mcp` no los tiene en US-MCP-019. El tope por sesión de agente (`worktree.agentLimit`, 8 por defecto, contado por `RequesterKey`) está decidido en DS-US-MCP-019 D14 y lo construye US-GRP-024.
