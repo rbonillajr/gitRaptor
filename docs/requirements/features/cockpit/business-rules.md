@@ -4,7 +4,7 @@ title: "Reglas de Negocio — Cockpit"
 type: business-rules
 status: draft
 created: 2026-10-04
-updated: 2026-11-08
+updated: 2026-12-03
 domain: GRP
 epic: E-001
 feature: cockpit
@@ -57,21 +57,22 @@ Criticidad "Alta" = crítica.
 
 ### BR-CKP-VAL-001: Parámetros de crear worktree
 
-**Descripción**: crear un worktree pide un nombre de rama nueva y acepta una ruta. La rama debe ser válida según las reglas de nombres de Git y no existir. La ruta por defecto es hermana del repo (`<padre>/<repo>-<rama-saneada>`) y es configurable en el perfil (p. ej. para el esquema de Orca). Una ruta que ya existe o que no es válida (incluidas las rutas UNC, SEC-02) se rechaza con un error accionable. Nunca se reutiliza ni se sobrescribe un directorio.
+**Descripción**: crear un worktree pide un nombre de rama nueva y acepta una ruta. La rama debe ser válida según las reglas de nombres de Git y no existir: tampoco vale una variante de mayúsculas (ASCII) de una rama existente ni un conflicto de carpeta (`feat` frente a `feat/pagos`), en todas las plataformas (DS-US-MCP-019 D4). La ruta por defecto es hermana del repo (`<padre>/<repo>-<rama-saneada>`) y es configurable en el perfil (p. ej. para el esquema de Orca). Una ruta que ya existe o que no es válida (incluidas las rutas UNC, SEC-02) se rechaza con un error accionable. Nunca se reutiliza ni se sobrescribe un directorio.
 
 **Criticidad**: Alta
 
 **Regla formal**:
 ```
-IF rama no cumple las reglas de nombres de Git OR rama ya existe → rechazo + motivo
+IF rama no cumple las reglas de nombres de Git → rechazo "nombre de rama no válido"
+IF rama ya existe OR difiere de una existente solo en mayúsculas ASCII OR una es prefijo de carpeta de la otra → rechazo "ya existe una rama con ese nombre o que choca con él"
 ruta = ruta indicada ?? plantilla del perfil ?? <padre>/<repo>-<rama-saneada>
 IF ruta existe OR ruta no válida (UNC, SEC-02) → rechazo + motivo + acción
 ELSE → continuar con BR-CKP-ELIG-005
 ```
 
-**Ejemplo**: rama `feat/pagos` en `/code/shop` → ruta propuesta `/code/shop-feat-pagos`. Si ya existe, error "la ruta ya existe; elige otra" y nada cambia. Rama `feat..pagos` → "nombre de rama no válido". Una ruta con caracteres que no se pueden copiar con seguridad se muestra sin orden de lanzamiento (DS-US-CKP-018 C8).
+**Ejemplo**: rama `feat/pagos` en `/code/shop` → ruta propuesta `/code/shop-feat-pagos`. Si ya existe, error "la ruta ya existe; elige otra" y nada cambia. Rama `feat..pagos` → "nombre de rama no válido". Con `Feat/Pagos` o `feat` existentes, la rama `feat/pagos` → "ya existe una rama con ese nombre o que choca con él". Una ruta con caracteres que no se pueden copiar con seguridad se muestra sin orden de lanzamiento (DS-US-CKP-018 C8).
 
-**Fuentes**: Q-CKP-13; SEC-02; DS-US-CKP-018.
+**Fuentes**: Q-CKP-13; SEC-02; DS-US-CKP-018; DS-US-MCP-019 D4.
 
 ### BR-CKP-VAL-002: Texto no confiable saneado antes de pintarlo
 
@@ -954,3 +955,4 @@ Cada regla tendrá al menos un escenario Gherkin, incluido uno negativo, en su h
 | 0.2 | 2026-10-28 | PO (AADD); decisiones del orquestador (2026-10-28), validadas por el PO y el Arquitecto | Revisión de la Dev Spec DS-US-CKP-019. Q-CKP-52: sin cola, "pedir confirmación" deniega solo cuando pide un agente; la persona pasa con aviso (aplica Q-GRD-46 en BR-CKP-AUTH-001, regla formal y nota). Q-CKP-53: la fila con ⛔ sube solo en la TUI que pidió la acción y mientras la acción siga pendiente (BR-CKP-WF-001). Escenario 5 de US-CKP-019 reescrito como esquema por solicitante. Sin reglas nuevas. |
 | 0.3 | 2026-10-28 | PO (AADD); decisiones del orquestador (2026-10-28), validadas por Arquitecto y PO | Revisiones de las Dev Specs DS-US-CKP-013, DS-US-CKP-018 y DS-US-CKP-021. VAL-003: gramática del valor del editor, valor rechazado cede al nivel siguiente con confirmación (Q-CKP-55) y en Windows solo `.exe`/`.com` (Q-CKP-56). ELIG-006: abrir en el editor desactivado fuera de la capa `cockpit` (Q-CKP-54). EDGE-007: el ejemplo nombra `cockpit.editor`. ELIG-005: Deshacer de una creación = descarte del worktree creado (Q-CKP-57, Q-CKP-58). VAL-001: ruta sin orden de lanzamiento si no se puede copiar con seguridad. Q-CKP-59: Deshacer desde el historial solo sobre operaciones del oplog, con `operation_id` (BR-CKP-WF-002). BR-CKP-TIME-004: la entrega de DS-US-TMC-016 T010 es el "visto"; texto compacto con fecha relativa. Sin reglas nuevas. |
 | 0.4 | 2026-10-28 | PO (AADD); decisiones del orquestador (2026-10-28), validadas por Arquitecto y PO | Revisión de la Dev Spec DS-US-CKP-004. CONS-006: panel y layout diferidos hasta la historia que cree esa elección (Q-CKP-61) y fórmula de arranque con la pregunta de US-CKP-025 antes del último usado (Q-CKP-62). Sin reglas nuevas. |
+| 0.5 | 2026-12-03 | Arquitecto (T008 de DS-US-MCP-019); Decisión del orquestador (2026-10-21), validada por Arquitecto y PO | VAL-001: "la rama ya existe" alcanza también una variante de mayúsculas ASCII y un conflicto de carpeta, con el motivo "ya existe una rama con ese nombre o que choca con él" (DS-US-MCP-019 D4). Sin reglas nuevas. |
