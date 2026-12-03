@@ -1185,8 +1185,17 @@ fn relocate_target(link: &mut dyn Link, ctx: &mut Ctx, repo: &RepoScope) -> Opti
 /// Every write order passes here: the mode is worked out again from this connection, so an order
 /// queued with the mode of another one cannot write.
 fn dispatch_write(link: &mut dyn Link, ctx: &mut Ctx, cmd: HubCmd) -> Option<End> {
-    let HubCmd::RepoAdd { target_id, token } = cmd else {
-        return None;
+    let (target_id, token) = match cmd {
+        HubCmd::RepoAdd { target_id, token } => (target_id, token),
+        // Exhaustive on purpose: a new write order does not compile until it gets its arm here.
+        HubCmd::Watch(_)
+        | HubCmd::Retry { .. }
+        | HubCmd::Open { .. }
+        | HubCmd::GuardBlocks { .. }
+        | HubCmd::Shutdown
+        | HubCmd::Pick { .. }
+        | HubCmd::PickCandidate { .. }
+        | HubCmd::PickCancelled { .. } => return None,
     };
     let result = match write_gate::mode_for(link.hello(), link.accepted()) {
         WriteMode::OsFactor => return write_repo_add(link, ctx, target_id, token),

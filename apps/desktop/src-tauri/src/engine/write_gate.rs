@@ -37,8 +37,7 @@ pub const RESERVED_DAEMON_METHODS: &[&str] = &[methods::REPO_ADD];
 /// this connection accepted it and is of the `desktop` class.
 pub const CAP_OS_FACTOR: &str = "presence.os-factor";
 
-/// Method every desktop-class connection lists in `hello.methods`.
-const CONNECTION_DESKTOP: &str = "connection.desktop";
+use gitraptor_api::methods::CONNECTION_DESKTOP;
 
 /// What this window may do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
