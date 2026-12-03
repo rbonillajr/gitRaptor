@@ -6,7 +6,7 @@ status: accepted
 accepted: 2026-10-04
 date: 2026-10-04
 created: 2026-10-04
-updated: 2026-11-10
+updated: 2026-12-02
 deciders: [Rene Bonilla]
 domain: GRP
 feature: guardrails
@@ -290,8 +290,18 @@ Se añaden a la lista del § 1 tres operaciones que **escriben archivos del usua
 |---|---|---|---|
 | Dejar un repo listo para agentes (`raptor configure-agents`): registra el MCP, deja la guía en `.claude/skills/gitraptor/` y añade el bloque de instrucciones en `AGENTS.md` o `CLAUDE.md` | US-MCP-021 (y su retirada, US-MCP-022) | No | ADR-GRP-005 § 6, puntos 1 a 3, 5 y 6. **Un agente no puede lanzarla** (P-MCP-35): se rechaza y se audita. Plan visible con el estado de cada paso y confirmación (o `--yes`), sin ventana. **Reversible**: cada escritura lleva una marca de versión y hash, queda en la transacción de US-MCP-022 y se retira dejando el archivo como estaba (NFR-01). `--dry-run` no escribe. No habilita la allowlist del repo (sigue siendo US-MCP-002) |
 | Conectar, cambiar o quitar los hooks `WorktreeCreate` y `WorktreeRemove` de Claude Code | US-WTL-004 | No | Igual que la anterior, más el contenido fijado por la Enmienda 2026-11-10 de ADR-GRP-012: solo registran, hacen snapshot y aplican Guardrails; nunca conceden permisos; fail-closed en el borrado. Misma transacción reversible |
-| Crear un worktree y lanzar el agente (`raptor new … --agent claude`; botón «Nuevo agente») | US-WTL-013 | No | ADR-GRP-005 § 6, puntos 1 a 3 y 5: **un agente no puede lanzar otro agente** (BR-WTL-004, Pregunta 8) y el canal lo rechaza desde el MCP. Crear el worktree sin lanzar agente (US-WTL-001, US-CKP-018) no es reservado. La skill que instala se escribe con el mismo instalador y marca de US-MCP-021 y es reversible |
+| Crear un worktree y lanzar el agente (`raptor new … --agent <agente>`, también `--agent codex`; botón «Nuevo agente») | US-WTL-013 | No | ADR-GRP-005 § 6, puntos 1 a 3 y 5: **un agente no puede lanzar otro agente** (BR-WTL-004, Pregunta 8) y el canal lo rechaza desde el MCP. La reserva la aplica el daemon con `launch.begin`, antes de crear nada, para todo `--agent` (Enmienda 2026-12-02). Crear el worktree sin lanzar agente (US-WTL-001, US-CKP-018) no es reservado. La skill la materializa el daemon en el perfil de GitRaptor, con la marca de DS-US-MCP-020, y Claude Code la carga con `--add-dir`: no se escribe en el worktree (Enmienda 2026-12-02) |
 
 - **Fuera del MCP**: `raptor-mcp` no expone ninguna de las tres y el canal rechaza esos métodos desde la conexión del MCP y desde un solicitante agente (perfil `mcp` por solicitante, S-01; ver [TS-GRP-010](../../requirements/features/motor-local/technical-stories/TS-GRP-010-perfil-mcp-por-solicitante.md)). Hasta que S-01 esté en `main`, el control es la ascendencia de los puntos 2 y 3 de ADR-GRP-005 § 6, con el riesgo residual que este ADR ya acepta.
 - **Qué no cambia**: `raptor mcp install` **no** es reservado (ADR-MCP-001 § 8); `configure-agents` lo reutiliza para el registro del MCP, pero la operación completa sí lo es.
 - **Validación (añade a las 14 anteriores)**: 15. `configure-agents`, la conexión de los hooks de worktree y `raptor new --agent` lanzados desde un agente simulado (CLI, JSON-RPC directo y pty) se rechazan y se auditan; el catálogo del MCP no los ofrece. 16. Tras `configure-agents` y su retirada, los archivos del usuario quedan byte a byte como estaban (US-MCP-022).
+
+## Enmienda (2026-12-02, `raptor new --agent`: skill en el perfil y reserva para todo agente)
+
+**Decisión del orquestador (2026-12-02), validada por Arquitecto.** El `status` sigue en `accepted`. Origen: [DS-US-WTL-013](../../requirements/features/worktree-lifecycle/dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md), decisiones D1, D3 y D7. Cambia la fila `raptor new … --agent claude` de la Enmienda 2026-11-10; las otras dos filas no cambian.
+
+- **La skill no se escribe en el worktree.** El daemon la materializa en el perfil de GitRaptor (`<data>/agent-skill/v<N>-<h12>/`), con los bytes y la marca de DS-US-MCP-020, y la CLI se la pasa a Claude Code con `--add-dir`. Ya no usa el instalador de US-MCP-021 ni tiene retirada: no queda nada que quitar del worktree ni del repo. Motivo: un worktree con carpeta `.claude/skills` propia solo carga esa copia, y crearla ocultaría al agente las skills sin versionar del checkout principal (comprobado en la documentación de Claude Code el 2026-12-02).
+- **Por tanto `raptor new --agent` deja de contar entre las operaciones que escriben archivos del usuario.** Sigue reservado porque lanza un agente, no porque escriba: de las tres operaciones de la Enmienda 2026-11-10, solo las dos primeras escriben archivos del usuario.
+- **La reserva cubre todo `--agent`, también `--agent codex`**, aunque Codex no se lanza (se imprime la orden). Así un agente no consigue por esa vía una orden lista para lanzar otro agente, y queda una sola regla. La aplica el daemon con el método reservado `launch.begin` (`reserved: true, mcp: false`), **antes** de crear la rama, la carpeta o la semilla; `launch.prepare` vuelve a comprobarlo y consume el permiso, que vale una vez y muere con la conexión. La CLI no decide nada.
+- **Sin ventana D5 ni factor fuera de banda**: no relaja ninguna política, como en la Enmienda 2026-11-10.
+- **Validación (cambia la 15 y añade la 17)**: 15. Además de lo anterior, el rechazo de `raptor new --agent` desde un agente llega antes de crear nada y vale igual para `--agent codex`. 17. El worktree creado con `--agent claude` es idéntico, archivo a archivo e incluidos los ignorados, al creado sin `--agent` (DS-US-WTL-013, escenario 7).

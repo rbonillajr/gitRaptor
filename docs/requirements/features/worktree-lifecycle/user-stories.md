@@ -41,7 +41,7 @@ blocked: []
 | ID | Título | Prioridad | Hito | blocked_by | Bloqueos (enmiendas y preguntas) | Status |
 |----|--------|-----------|------|------------|----------------------------------|--------|
 | [US-WTL-001](./user-stories/US-WTL-001-worktree-con-copia-desde-semilla.md) | El desarrollador crea un worktree con rama con nombre y artefactos copiados desde una semilla quieta | Must | M3 | US-MCP-019 | — | ready |
-| [US-WTL-013](./user-stories/US-WTL-013-lanzar-agente-e-instalar-skill.md) | El desarrollador lanza un agente de Claude Code en un worktree nuevo, con la skill de GitRaptor instalada, con una sola orden | Must | M3 | US-WTL-001, US-MCP-020 | — | ready |
+| [US-WTL-013](./user-stories/US-WTL-013-lanzar-agente-e-instalar-skill.md) | El desarrollador lanza un agente de Claude Code en un worktree nuevo, con la skill de GitRaptor disponible, con una sola orden | Must | M3 | US-WTL-001, US-MCP-020 | — | ready |
 | [US-WTL-002](./user-stories/US-WTL-002-descarte-reversible-disco.md) | El desarrollador descarta el worktree de un agente terminado, sabe cuánto disco ganó y lo puede restaurar | Must | M3 | US-CKP-017, US-WTL-003 | — (delta sobre US-CKP-017; Preguntas 10, 13 y 15 con propuesta, no bloquean) | ready |
 | [US-WTL-003](./user-stories/US-WTL-003-estado-real-del-agente.md) | El desarrollador ve qué agentes esperan su decisión, cuáles esperan el CI y cuáles se colgaron | Must | M3 | — | — (cita la enmienda de ADR-GRP-012, estados nuevos) | ready |
 | [US-WTL-004](./user-stories/US-WTL-004-worktrees-de-claude-code.md) | Los worktrees que Claude Code crea y borra por su cuenta quedan bajo la red de seguridad de GitRaptor | Must | M3 | US-WTL-001, US-WTL-002 | — | ready |

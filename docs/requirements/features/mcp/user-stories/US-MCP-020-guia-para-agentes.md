@@ -6,7 +6,7 @@ status: ready
 priority: high
 milestone: M3
 created: 2026-11-10
-updated: 2026-11-21
+updated: 2026-12-02
 domain: GRP
 epic: E-001
 feature: mcp
@@ -58,7 +58,7 @@ BR-MCP-CONS-009 (guía coherente con el contrato: cuatro temas, un código = una
 - **Bloqueo**: **US-MCP-023** (salida `--json` estable de la CLI, mismo hito, en construcción). La guía enseña el camino por la CLI con el contrato que US-MCP-023 deje en `main`; esta historia no fija ese esquema. Se acompañan en M3.
 - **Pendiente, sin bloquear**: US-MCP-012 (undo de lo propio por MCP) no está en `main`. Mientras no esté, la guía enseña el undo solo por la CLI y no ofrece el undo por MCP (escenario «El undo por MCP solo aparece cuando la versión lo ofrece»).
 - **Relación**: US-MCP-021 y US-MCP-022 instalan la guía y el bloque en el repo (M4); US-MCP-024 añade el camino por CLI de "¿voy a chocar?" (después de v0.1.0).
-- **Bloquea**: US-WTL-013 (`raptor new --agent` instala esta guía en el worktree que crea, tal como la deja esta historia).
+- **Bloquea**: US-WTL-013 (`raptor new --agent claude` deja esta guía, tal como la fija esta historia, disponible para el agente que lanza: el daemon la copia en el perfil de GitRaptor y Claude Code la carga con `--add-dir`, sin escribir en el worktree. Decisión del orquestador (2026-12-02), validada por Arquitecto; DS-US-WTL-013 D1).
 - **Cómo llega la guía al repo en M3**, antes de que exista US-MCP-021: **decidido (P-MCP-39, 2026-11-10)**, copia documentada. La historia añade un subcomando de solo lectura, sin reserva, que imprime la guía embebida con su marca de versión y hash, y la receta para dejarla en `.claude/skills/gitraptor/SKILL.md`; GitRaptor la deja así en su propio repo. En M4, `configure-agents` reconoce esa copia por la marca.
 - **Condición de la parte CLI, cumplida**: TS-GRP-010 (perfil `mcp` por solicitante, S-01) está implementada en `main`, así que la guía puede enseñar la CLI como camino del agente.
 - **Transversal (lo define el Arquitecto)**: dónde vive la guía (plugin de Claude Code o carpeta de skills del repo) y cómo se comprueba que sus códigos coinciden con el contrato.

@@ -71,3 +71,8 @@
 {"v":1,"ts":"2026-11-21T16:42:36.214Z","event":"updated","session":"88e891ad-51e7-404b-86d3-7a272f76e36f","rel":"user-stories/US-MCP-019-create-worktree.md","id":"US-MCP-019","type":"us","sha":"7f69c85c965b6522"}
 {"v":1,"ts":"2026-11-21T16:42:37.991Z","event":"updated","session":"88e891ad-51e7-404b-86d3-7a272f76e36f","rel":"user-stories/US-MCP-019-create-worktree.md","id":"US-MCP-019","type":"us","sha":"cc816a6a01fc4f43"}
 {"v":1,"ts":"2026-11-21T16:42:42.946Z","event":"updated","session":"88e891ad-51e7-404b-86d3-7a272f76e36f","rel":"user-stories/US-MCP-019-create-worktree.md","id":"US-MCP-019","type":"us","sha":"b9e52d14b5a92cee"}
+{"v":1,"ts":"2026-12-03T03:41:49.347Z","event":"updated","session":"d33104a3-7554-48d6-b62b-4ee163a486e9","rel":"user-stories/US-MCP-021-configure-agents.md","id":"US-MCP-021","type":"us","sha":"b7e601cbfc86c489"}
+{"v":1,"ts":"2026-12-03T03:43:33.509Z","event":"updated","session":"d33104a3-7554-48d6-b62b-4ee163a486e9","rel":"../../../architecture/decisions/ADR-MCP-001-servidor-mcp-cliente-daemon.md","id":"ADR-MCP-001","type":"adr","sha":"ad227e413b5c897e"}
+{"v":1,"ts":"2026-12-03T03:43:37.068Z","event":"updated","session":"d33104a3-7554-48d6-b62b-4ee163a486e9","rel":"user-stories/US-MCP-020-guia-para-agentes.md","id":"US-MCP-020","type":"us","sha":"11ea54d894b61321"}
+{"v":1,"ts":"2026-12-03T03:43:38.419Z","event":"updated","session":"d33104a3-7554-48d6-b62b-4ee163a486e9","rel":"context.md","id":"CTX-MCP-001","type":"context","sha":"65fe59d50b3648f7"}
+{"v":1,"ts":"2026-12-03T03:43:41.288Z","event":"updated","session":"d33104a3-7554-48d6-b62b-4ee163a486e9","rel":"context.md","id":"CTX-MCP-001","type":"context","sha":"7ce26310fd1c54d4"}

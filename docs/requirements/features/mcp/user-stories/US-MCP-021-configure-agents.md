@@ -5,7 +5,7 @@ type: us
 status: draft
 priority: medium
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-12-02
 domain: GRP
 epic: E-001
 feature: mcp
@@ -103,7 +103,7 @@ Arquitecto, 2026-11-10: [ADR-MCP-001, Enmienda (2026-11-10, superficie para agen
 - **Reservado**: la aplicación es un comando reservado (ADR-GRP-005 § 6: controles 1 a 3, `daemon-descendant`, auditoría, fuera del MCP). Es una fila nueva de ADR-GRD-007 § 1 que no relaja, sin ventana D5. El plan y `--dry-run` son una lectura sin marca MCP.
 - **Quién escribe**: guía y bloque, el daemon, como transacción (huella con `(dev, inode)` y hash, temporal y renombrado atómico, auditoría), sin shell y sin Git. El registro del MCP, la CLI, solo después de que el daemon acepte, reutilizando ADR-MCP-001 § 8 tal cual (ruta absoluta, argv fijo, `claude mcp get`).
 - **Idempotencia**: por la marca autodescriptiva de F (versión y hash), no por un diario del perfil.
-- **Instalador único**: `raptor new` ("Ciclo de vida del worktree") reutiliza este módulo.
+- **`raptor new` no usa este módulo** (Decisión del orquestador (2026-12-02), validada por Arquitecto): `raptor new --agent claude` no escribe en el worktree ni en el repo; el daemon deja la skill en el perfil de GitRaptor y Claude Code la carga con `--add-dir` ([DS-US-WTL-013](../../worktree-lifecycle/dev-specs/US-WTL-013-lanzar-agente-e-instalar-skill.md), D1 y D12; ADR-GRD-007, Enmienda 2026-12-02). Si el repo ya tiene la skill commiteada con este comando, `raptor new` no añade otra copia.
 
 ## Diseño y Dev Spec
 
