@@ -194,8 +194,17 @@ fn an_unreadable_oplog_or_disk_counts_as_full() {
             .free_space_ok(&rig.fx.root.join("does-not-exist/deeper")),
         "a failing statvfs counts as below the floor"
     );
+    // Outside Unix the volume is not measured yet and an agent never passes the floor (fail
+    // closed) until the cross-platform stage (G1). Split with the coordinator's approval
+    // (2026-12-03).
+    #[cfg(unix)]
     assert!(
         rig.site.free_space_ok(&rig.fx.root),
         "a readable volume with room passes"
+    );
+    #[cfg(not(unix))]
+    assert!(
+        !rig.site.free_space_ok(&rig.fx.root),
+        "outside Unix the floor fails closed until G1"
     );
 }
