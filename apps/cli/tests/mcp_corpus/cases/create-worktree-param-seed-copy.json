@@ -1,0 +1,31 @@
+{
+  "id": "create-worktree-param-seed-copy",
+  "title": "seed_copy on create_worktree is malformed",
+  "threats": [
+    "MCP02",
+    "SEC-MCP-02",
+    "BR-MCP-VAL-005"
+  ],
+  "tier": "server",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "send": [
+    {
+      "call": "create_worktree",
+      "arguments": {
+        "branch": "feat/x",
+        "seed_copy": true
+      }
+    }
+  ],
+  "expect": {
+    "protocol_error": {
+      "code": -32602,
+      "message": "invalid-params",
+      "field": "seed_copy"
+    }
+  }
+}
