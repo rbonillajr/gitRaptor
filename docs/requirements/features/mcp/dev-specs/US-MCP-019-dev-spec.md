@@ -2,11 +2,11 @@
 id: DS-US-MCP-019
 title: "Dev Spec — Un agente prepara por MCP un worktree nuevo desde la rama base"
 type: dev-spec
-status: spec-ready
+status: implemented
 feature: mcp
 domain: MCP
 created: 2026-10-21
-updated: 2026-11-21
+updated: 2026-12-03
 story: US-MCP-019
 scope: backend
 frontend_surface: false
@@ -949,3 +949,5 @@ fn agent_admission(&self, operation: OperationId, args: &OperationArgs, repo: &R
 ```
 
 **D21, precisiones (ronda 2 del critic).** (a) `Executor::plan` gana el parámetro `caller_mcp: bool` (en `run` sale de `plan.caller`). (b) El rechazo `UnattributedWithoutCockpit` de un llamante con perfil `mcp` y sin atribuir ocurre en `Executor::plan`, solo para `create-worktree`, después de `cockpit_only_args`; no se toca `admit`, así que `commit` y `snapshot` no cambian y `cockpit_args_tests` sigue midiendo `not-available-for-layer` para (capa `cockpit`, perfil `mcp`, sin atribuir) en la función pura. (c) Solo el paso registra con `operation_id`; un rechazo de plan registra el motivo y `branch_sha`. (d) La prueba `a_path_that_appears_before_the_step_stops_it_before_git` hace aparecer la carpeta dentro del cierre `engine_mark` de `RunEnv`, después del plan rehecho bajo el cerrojo y antes del paso, para medir la comprobación del paso 3.1 y no la del plan.
+
+Implementado en: PR por abrir (rama `feat/US-MCP-019-create-worktree`), 2026-12-03. Construido sin certificar (modo rápido); dos tests del contrato cambiados tras la firma con aprobación del coordinador (argv con los pares `-c` de endurecimiento del ejecutor; padre enlace simbólico de la plantilla). Security-review: APPROVED WITH COMMENTS (L-01 e I-05 arreglados; L-02 a US-GRP-024).
