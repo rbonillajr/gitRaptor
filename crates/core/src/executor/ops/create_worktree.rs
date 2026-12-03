@@ -14,7 +14,10 @@ use gitraptor_api::catalog::{
 };
 use gitraptor_api::untrusted::MAX_UNTRUSTED_NAME_BYTES;
 use gitraptor_api::worktree_template::TemplateInput;
-use gitraptor_git::user_ops::{RepoTarget, SessionEnv, UserGitCommand, UserOp, rejecting_editor};
+// Aliased: the only process this arm builds is the closed `UserOp` of the Git layer.
+use gitraptor_git::user_ops::{
+    RepoTarget, SessionEnv, UserGitCommand as UserGit, UserOp, rejecting_editor,
+};
 use gitraptor_git::{Oid, ReaderOptions, RefName, RepoReader};
 use gitraptor_policy::guard::plan::PlanShape;
 use sha2::{Digest, Sha256};
@@ -357,7 +360,7 @@ impl ProtectedStep for CreateWorktreeStep {
             git_dir: self.common_dir.clone(),
             work_tree: None,
         };
-        let cmd = UserGitCommand::new(
+        let cmd = UserGit::new(
             &self.env.git,
             &target,
             &op,
