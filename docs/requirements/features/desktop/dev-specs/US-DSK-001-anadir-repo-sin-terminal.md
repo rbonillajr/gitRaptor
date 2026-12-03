@@ -119,7 +119,7 @@ Hasta que exista el factor del SO (DEP-DSK-1, SPIKE-GRD-002), la app está en `c
 - Los candidatos descubiertos ya llegan al webview (`EngineMessage::Discovered`, `apps/desktop/src-tauri/src/engine/wire.rs:45-48`), solo con nombre y ruta **saneados** (`ingest::candidate`, `ingest.rs:468-472`); el supervisor no guarda la ruta cruda.
 - **No hay factor en el código**: ningún `presence`, `os-factor` ni capacidad de presencia en `crates/api` ni en `crates/core/src/channel` (búsqueda del 2026-11-10; el único `presence` de `authz.rs:270` es un comentario que remite a TS-GRP-007). La capacidad la nombra esta Dev Spec (P4) y la publica la historia de motor de DEP-DSK-1.
 - `LinkError::Refused` solo guarda el código (`apps/desktop/src-tauri/src/engine/link.rs:47-52`, `:151-155`): el `data` del error se pierde y la app no puede distinguir `not-a-repo` de `untrusted`.
-- La app saluda como `ClientKind::Cli` y no lo cambia (DS-TS-GRP-009 D1); la vista restringida se decide hoy con `is_restricted` (`supervisor.rs:492-503`): perfil `mcp`, actor agente o solicitante sin verificar.
+- La app saluda como `ClientKind::Cli` y no lo cambia (DS-TS-GRP-009 D1); la vista restringida se decide hoy con `is_restricted` (`supervisor.rs:572`): perfil `mcp`, actor agente o solicitante sin verificar.
 
 ### Decisión del orquestador pendiente
 
@@ -177,7 +177,7 @@ Tras la revisión de seguridad 2026-11-10 (opus, CHANGES REQUIRED). Los cambios 
 
 | ID | Qué falta | Severidad | Alcance | Acción | Owner |
 |----|-----------|-----------|---------|--------|-------|
-| G1 | El contrato del factor en el cable no existe: cómo responde `repo.add` cuando el humano cancela, deniega o agota el plazo del diálogo, o cuando el daemon está ocupado o limitado por fatiga (ADR-GRD-008 § 4 nombra `denied`, `cancelled`, `timeout`, `unavailable`, `busy`, `throttled`, `stale`, `precheck-denied`, pero no su código ni su `data`); cómo recibe la app el código corto de correlación **antes** de que salga el diálogo (ADR-GRP-017 § 4), y cuánto bloquea la llamada (hasta 60 s, ADR-GRD-008 § 3). Ningún tipo en `crates/api` (búsqueda del 2026-11-10); SPIKE-GRD-002 sin ejecutar (`SPIKE-GRD-002-factor-so-daemon.md:5`, `status: ready`) | Bloqueante | T006 | Reservar la ficha de motor de DEP-DSK-1 (módulo de presencia de ADR-GRD-008 § 6 para la clase `desktop`) que fije los tres puntos y publique `presence.os-factor` (P4), con estos **requisitos obligatorios** (revisión de seguridad 2026-11-10): **(H-01)** lo que el humano aprueba tiene que ser lo que el daemon observa; hoy `repo.add` autoriza sin ruta canónica y `observe::locate` sigue enlaces simbólicos después (`conn.rs:1535-1538`). El daemon canonicaliza la ruta y toma `(dev, ino)` **antes** del diálogo; pone la ruta canónica saneada en `localizedReason`; ata el resumen del plan a `(ruta canónica, dev, ino)`; tras la aprobación y antes de `control.repo_add` lo vuelve a comprobar y, si no coincide, responde `stale` sin observar nada. **(M-01)** sirve el factor solo cuando la decisión de DS-TS-GRP-009 D3 da identidad (filas 2 o 3); con perfil `mcp` o agente en la ascendencia rechaza sin diálogo con `precheck-denied`. Al cerrarla, T006 escribe el mapeo y la pantalla d3 | Arquitecto (ficha) · Rene (spike) |
+| G1 | El contrato del factor en el cable no existe: cómo responde `repo.add` cuando el humano cancela, deniega o agota el plazo del diálogo, o cuando el daemon está ocupado o limitado por fatiga (ADR-GRD-008 § 4 nombra `denied`, `cancelled`, `timeout`, `unavailable`, `busy`, `throttled`, `stale`, `precheck-denied`, pero no su código ni su `data`); cómo recibe la app el código corto de correlación **antes** de que salga el diálogo (ADR-GRP-017 § 4), y cuánto bloquea la llamada (hasta 60 s, ADR-GRD-008 § 3). Ningún tipo en `crates/api` (búsqueda del 2026-11-10); SPIKE-GRD-002 sin ejecutar (`SPIKE-GRD-002-factor-so-daemon.md:5`, `status: ready`) | Bloqueante | T006 | Reservar la ficha de motor de DEP-DSK-1 (módulo de presencia de ADR-GRD-008 § 6 para la clase `desktop`) que fije los tres puntos y publique `presence.os-factor` (P4), con estos **requisitos obligatorios** (revisión de seguridad 2026-11-10): **(H-01)** lo que el humano aprueba tiene que ser lo que el daemon observa; hoy `repo.add` autoriza sin ruta canónica y `observe::locate` sigue enlaces simbólicos después (`conn.rs:1535-1538`). El daemon canonicaliza la ruta y toma `(dev, ino)` **antes** del diálogo; pone la ruta canónica saneada en `localizedReason`; ata el resumen del plan a `(ruta canónica, dev, ino)`; tras la aprobación y antes de `control.repo_add` lo vuelve a comprobar y, si no coincide, responde `stale` sin observar nada. **(M-01)** sirve el factor solo cuando la decisión de DS-TS-GRP-009 D3 da identidad (filas 2 o 3); con perfil `mcp` o agente en la ascendencia rechaza sin diálogo con `precheck-denied`. **(PC-4)** la ficha registra `presence.os-factor` en un grupo de `crates/api/src/methods/` (`Capability::new`): sin registro la biblioteca cliente nunca la pide en `connection.accept` y `mode_for` no podría dar `OsFactor` en producción. Al cerrarla, T006 escribe el mapeo y la pantalla d3 | Arquitecto (ficha) · Rene (spike) |
 
 Sin violaciones de la constitución: la app no lee repos ni lanza procesos (ADR-GRP-017 § 1, § 2), no añade plugins salvo `tauri-plugin-dialog`, que V2 ya admite (`tests/tauri_surface.rs:262-275`, `:320-330`), y la única escritura pasa por el daemon con su autorización.
 
@@ -292,13 +292,13 @@ graph LR
 
 **Reglas**
 - Declarar en `write_gate.rs` lo de § Firmas del stack: `WRITE_COMMANDS = ["repo_add"]`, `DAEMON_METHODS`, `RESERVED_DAEMON_METHODS = ["repo.add"]`, `CAP_OS_FACTOR = "presence.os-factor"` (P4), `WriteMode`, `WriteKind::PerAction`, `WriteToken`, `SharedMode`, `restricted`, `mode_for`, `admit` y `admit_read`.
-- `restricted(hello)` es exactamente la regla de hoy de `supervisor.rs:492-503` (perfil `mcp`, actor agente, solicitante sin verificar o ausente), movida sin cambiarla; `supervisor.rs` la llama desde ahí.
+- `restricted(hello)` es exactamente la regla de hoy de `supervisor.rs:572` (perfil `mcp`, actor agente, solicitante sin verificar o ausente), movida sin cambiarla; `supervisor.rs` la llama desde ahí.
 - `mode_for(hello, accepted)`: `restricted` → `ReadOnly`; si no, `OsFactor` **solo si** `CAP_OS_FACTOR` está en `accepted` (las capacidades que la conexión aceptó con `connection.accept`) **y** `connection.desktop` está en `hello.methods`; si falta cualquiera, `CopyOnly` (M-01, revisión de seguridad 2026-11-10). Que `CAP_OS_FACTOR` esté en `hello.capabilities` no basta.
 - `WriteToken` es un tipo sin campos públicos y con constructor privado del módulo (`WriteToken(())`); ni `Clone` ni `Default`. Solo `admit` lo crea (M-02).
 - `admit(mode, WriteKind::PerAction, command) -> Result<WriteToken, CommandError>` (`command` es el nombre IPC, solo para el log): `ReadOnly` → `Err(CommandError::ReadOnly)`; `CopyOnly` → `Err(CommandError::PresenceUnavailable)`; `OsFactor` → `Ok(WriteToken)`.
 - `admit_read(mode, command)` para `repo_pick`: `ReadOnly` → `Err(CommandError::ReadOnly)`; los otros dos → `Ok(())`.
 - `SharedMode` envuelve un `AtomicU8`: `load()` traduce `0` → `ReadOnly`, `1` → `CopyOnly`, `2` → `OsFactor` y cualquier otro valor → `ReadOnly`; arranca en `ReadOnly` (L-05, revisión de seguridad 2026-11-10). Sin `Mutex`: no hay envenenamiento que pueda dejar un modo abierto.
-- Todo rechazo de `admit` o `admit_read` deja una línea `desktop_write_refused` con `command` (`repo_pick` o `repo_add`) y `code` (`read-only` o `presence-unavailable`), vocabulario cerrado, sin rutas ni ids (L-04, revisión de seguridad 2026-11-10). La escribe `write_gate` al rechazar, con el nombre de comando que recibe, en una sola línea `key=value` por `stderr` (`eprintln!`; el backend no tiene otro registro hoy). Es telemetría local, no auditoría: la auditoría la lleva el daemon.
+- Todo rechazo de `admit` o `admit_read` deja una línea `desktop_write_refused` con `command` (`repo_pick` o `repo_add`) y `code` (`read-only` o `presence-unavailable`), vocabulario cerrado, sin rutas ni ids (L-04, revisión de seguridad 2026-11-10). La escribe `write_gate` al rechazar, con el nombre de comando que recibe, en una sola línea `key=value` por `stderr` (`eprintln!`; el backend no tiene otro registro hoy). Es telemetría local, no auditoría: la auditoría la lleva el daemon. **Punto observable (Decisión del orquestador 2026-12-02, crítico PC-3):** la línea sale de `refusal_line(command, code) -> String` (pura) y se emite por un sumidero de hilo; `write_gate::capture_refusals(|| ...) -> Vec<String>` lo sustituye durante la closure, y así `a_refusal_logs_desktop_write_refused_without_paths` falla si `admit` no registra.
 - `CommandError` gana `ReadOnly` (`"read-only"`) y `PresenceUnavailable` (`"presence-unavailable"`) al final del enum, con su brazo en `Display`.
 - Ninguna variante `WriteKind::Session`: la añade US-DSK-006 con `presence.session` (P1). Sin código muerto.
 
@@ -355,15 +355,16 @@ graph LR
 - `crates/api/src/client/mod.rs` (**MODIFY**: guardar el `AcceptResult` de `accept_capabilities` y exponer `Client::accepted_capabilities`)
 - `apps/desktop/src-tauri/src/engine/wire.rs` (**MODIFY**: variantes y DTO de § Tipos)
 - `apps/desktop/src-tauri/src/engine/ingest.rs` (**MODIFY**: `candidate` con `candidateId`)
-- `apps/desktop/src-tauri/src/lib.rs` (**MODIFY**, solo si DS-TS-DSK-002 T007 no está en `main`: `.plugin(tauri_plugin_dialog::init())`)
-- `apps/desktop/src-tauri/Cargo.toml` y `Cargo.toml` (**MODIFY**, la misma condición: `tauri-plugin-dialog = "=2.8.3"`)
+- `apps/desktop/src-tauri/src/lib.rs` (**MODIFY**: `.plugin(tauri_plugin_dialog::init())`; verificado el 2026-12-02: aún no está registrado)
+- `apps/desktop/src-tauri/Cargo.toml` y `Cargo.toml` (**MODIFY**: dependencia incondicional `tauri-plugin-dialog = "=2.8.3"`)
+- `tools/test/desktop-suite.mjs` (**CREATE**: runner único de la suite de la corrida)
 - `apps/desktop/src-tauri/tests/support/fake_daemon.rs` (**MODIFY**: guion "tienda" de § 9.3)
 - `apps/desktop/src-tauri/tests/repo_add.rs` (**CREATE**)
 - `apps/desktop/src-tauri/tests/engine_wire.rs` (**MODIFY**: fixture con las variantes nuevas)
 - `apps/desktop/tests/fixtures/engine-messages.json` (**MODIFY**)
 
 **Pasos**
-1. Cambiar `LinkError::Refused` a `{ code: i64, data: Option<Value> }`; `link_error` copia `err.data`; los dos sitios que construyen o desestructuran sin `..` (`supervisor.rs:735` y `:957`, y `tests/fleet_supervisor_review.rs:29`) pasan a `data: None` o a `{ code, .. }`.
+1. Cambiar `LinkError::Refused` a `{ code: i64, data: Option<Value> }`; `link_error` copia `err.data`; los sitios que construyen o desestructuran sin `..` (`supervisor.rs:817`, `:1039`, `:1271` y `:1274`, y `tests/fleet_supervisor_review.rs:29`) pasan a `data: None` o a `{ code, .. }`.
 2. Exponer las capacidades aceptadas: `Client` guarda las `capabilities` del `AcceptResult` que hoy descarta (`crates/api/src/client/mod.rs:409-414`, `let _: AcceptResult`) y las da con `accepted_capabilities(&self) -> &[String]` (cambio aditivo; vacío si no hubo `connection.accept`). `Link` gana `fn accepted(&self) -> &[String]` con implementación por defecto `&[]` (falla cerrado: sin lista, `CopyOnly`); el `Link` real la toma del `Client`.
 3. Fijar el modo al empezar cada sesión: en `session`, tras comprobar las capacidades, `write_mode.store(write_gate::mode_for(&hello, link.accepted()))`; en cualquier salida de `session`, `ReadOnly`. Añadir `mode: WriteMode` a `EngineMessage::Session`.
    3.1 ⛔3.1 El modo se pone a `ReadOnly` **antes** de reconectar, no después: si se dejara el de la sesión anterior, un `repo_add` encolado durante la reconexión pasaría la puerta con el modo de una conexión que ya no existe.
@@ -382,9 +383,11 @@ graph LR
 
 > **Nota técnica.** `repo.add` lo atiende el supervisor en su hilo; con el factor, la llamada puede bloquear hasta 60 s (ADR-GRD-008 § 3) y en ese tiempo no se leen notificaciones. Hoy no pasa (en `copy-only` no se llama). Si G1 confirma la espera larga, T006 mueve la llamada a un `submit` asíncrono como el de `graph.lanes` de DS-US-DSK-005 (`Link::submit`), sin cambiar el contrato con el webview.
 
+**Nota de prueba (PC-2, 2026-12-02):** `presence.os-factor` no está registrada en `capability::all()`, así que con el `Client` real `accepted()` nunca la trae. Las pruebas de `os-factor` usan un `Link` de prueba que delega en el real y sobrescribe `accepted()`.
+
 - **Depende:** T002
 - **Refs:** P1, P3, P4, P5, P6, P7; revisión de seguridad 2026-11-10 (M-01, M-02, L-01, L-02, L-03); ADR-GRP-017 § 1, § 5 (M-1, L-02 del ADR); DS-US-DSK-007 D9 (ruta de `raptor`); DS-US-DSK-008 D21 (`shell_command`)
-- **Aceptación:** `cargo test -p gitraptor-desktop --test repo_add --test engine_wire --test commands` en verde; `cargo test -p gitraptor-api --lib client` sigue en verde
+- **Aceptación:** `cargo test -p gitraptor-desktop --test repo_add --test engine_wire --test commands` en verde (`engine_wire` es prueba de regresión sin firmar: no tiene criterio en el contrato de la corrida); `cargo test -p gitraptor-api --lib client` sigue en verde
 - **Guard ⛔3.1:** `a_reconnection_resets_the_mode_to_read_only_before_the_next_session`
 - **Guard ⛔6.1:** `ids_are_never_reused_across_sessions`
 - **Guard ⛔8.1:** `the_raw_path_never_reaches_the_webview`
@@ -536,6 +539,7 @@ apps/desktop/
     ├── fleet/RepoTreeContainer.tsx           ← MODIFY (T005)
     └── i18n/locales/{en,es}.json             ← MODIFY (T005, T006)
 Cargo.toml                                    ← MODIFY (T003, solo sin DS-TS-DSK-002 T007)
+tools/test/desktop-suite.mjs                  ← CREATE (T003: runner de la suite de la corrida; marcador de apps/desktop/dist en un árbol limpio)
 crates/api/src/client/mod.rs                  ← MODIFY (T003: accepted_capabilities, aditivo)
 ```
 
