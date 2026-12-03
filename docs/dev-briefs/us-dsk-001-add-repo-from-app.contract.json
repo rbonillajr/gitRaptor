@@ -58,8 +58,7 @@
       "verify": "cargo test -p gitraptor-desktop --test repo_add",
       "layer": "runtime",
       "tests": [
-        "apps/desktop/src-tauri/tests/repo_add.rs",
-        "apps/desktop/src-tauri/tests/support/fake_daemon.rs"
+        "apps/desktop/src-tauri/tests/repo_add.rs"
       ]
     },
     {
