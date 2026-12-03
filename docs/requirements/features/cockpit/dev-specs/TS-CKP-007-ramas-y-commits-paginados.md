@@ -2,9 +2,9 @@
 id: DS-TS-CKP-007
 title: "Dev Spec — Lista de ramas del repo y página de commits de una rama o un rango, filtrable"
 type: dev-spec
-status: spec-ready
+status: implemented
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
 story: TS-CKP-007
 feature: cockpit
 domain: GRP
@@ -804,3 +804,5 @@ Corre `/security-review --scope devspec docs/requirements/features/cockpit/dev-s
 | N3 | N3 de DS-TS-CKP-006 pedía alinear las puntas: `log.page` solo parte de refs de `refs.list` o de oids que alcanzan las puntas de `diff.commit` (D20), así que todo commit listado es uno que `diff.commit` acepta | Ninguna | — |
 | N4 | El coste de una página siguiente crece con la profundidad (D6). El banco mide la página a 90.000; si un repo de más de 1M commits no cabe en el plazo, la página sale `cut: time` con cursor y la app puede seguir, pero la cadena no avanza. Es aceptable en NFR-05 (100K); más allá se abriría un TD | Revisar con el resultado de CKP007-014 | Arquitecto |
 | N5 | El tipo `LogRev` usa la etiqueta externa de serde (`{"ref": …}` / `{"oid": …}`), distinta de las enumeraciones con `tag = "state"` del resto: es un parámetro, no un estado | Ninguna | — |
+
+Implementado en: PR #__PR__. `refs.list` y `log.page` servidos por el motor (solo gitoxide, no ofrecidos al perfil mcp). La corrida de `/implement` no se certificó (modo rápido, bug P3 de nassa-core): los tests del contrato y el banco en release (repo H de 100K commits) se midieron a mano; la suite completa la corre el CI. Linux y Windows: pendiente de la etapa de validación multiplataforma.
