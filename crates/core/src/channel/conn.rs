@@ -4492,6 +4492,7 @@ impl Connection<'_> {
                 .new_commit
                 .filter(|_| self.has(methods::CAP_OPERATION_COMMIT.name))
                 .map(commit_done),
+            created: None,
         };
         let value = if self.is_mcp() {
             serde_json::to_value(result.for_mcp())

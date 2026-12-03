@@ -37,6 +37,10 @@ pub const CAP_OPERATION_GUARDRAILS: Capability = Capability::new("operation.guar
 /// Without it the call stays `NOT_IMPLEMENTED`.
 pub const CAP_OPERATION_COMMIT: Capability = Capability::new("operation.commit");
 
+/// `created { path, branch }` in the `operation.run` result of a `create-worktree` plan. Without
+/// it the result keeps its shape.
+pub const CAP_OPERATION_CREATE_WORKTREE: Capability = Capability::new("operation.create-worktree");
+
 /// The module's error block (ADR-GRP-016).
 const BLOCK: i64 = FIRST_ERROR_BLOCK - 3 * ERROR_BLOCK_LEN;
 
@@ -59,6 +63,7 @@ pub(super) const GROUP: Group = Group {
         CAP_OPERATION_SNAPSHOT,
         CAP_OPERATION_GUARDRAILS,
         CAP_OPERATION_COMMIT,
+        CAP_OPERATION_CREATE_WORKTREE,
     ],
     error_block: Some(BLOCK),
     errors: &[OPERATION_SNAPSHOT_QUOTA, OPERATION_SNAPSHOT_TIME_LIMIT],
