@@ -248,6 +248,19 @@ pub struct CreateWorktreeArgs {
     pub branch: String,
     #[serde(default)]
     pub path: Option<String>,
+    /// Cockpit layer only, outside the `mcp` profile ([`COCKPIT_ONLY_CREATE_ARGS`]). Serialized
+    /// only when `true`, so the arguments without it keep their shape.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reuse_branch: bool,
+    /// Cockpit layer only, outside the `mcp` profile ([`COCKPIT_ONLY_CREATE_ARGS`]). Serialized
+    /// only when `true`, so the arguments without it keep their shape.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub seed_copy: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's `skip_serializing_if` passes a reference
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// `create-worktree` over MCP.
@@ -322,6 +335,8 @@ impl OperationArgs {
                 Self::CreateWorktree(CreateWorktreeArgs {
                     branch: a.branch,
                     path: None,
+                    reuse_branch: false,
+                    seed_copy: false,
                 })
             }
             OperationId::CreateWorktree => Self::CreateWorktree(typed(args)?),
@@ -371,7 +386,17 @@ impl OperationArgs {
     /// text itself.
     pub fn fingerprint_view(&self) -> Value {
         match self {
-            Self::CreateWorktree(a) => serde_json::json!({ "branch": a.branch, "path": a.path }),
+            Self::CreateWorktree(a) => {
+                let mut view = serde_json::json!({ "branch": a.branch, "path": a.path });
+                // Only when true: a plan without the flags keeps the fingerprint it had.
+                if a.reuse_branch {
+                    view["reuse_branch"] = Value::Bool(true);
+                }
+                if a.seed_copy {
+                    view["seed_copy"] = Value::Bool(true);
+                }
+                view
+            }
             Self::Commit(a) => serde_json::json!({
                 "message_len": a.message.len(),
                 "message_sum": message_sum(&a.message),
@@ -638,27 +663,49 @@ pub fn sanitized_branch(branch: &str) -> Result<String, Invalid> {
     Ok(out)
 }
 
-/// Keys of `create-worktree` that only the cockpit layer, outside the `mcp` profile, may send
-/// (D12). Signature stub: wrong until T001.
-pub const COCKPIT_ONLY_CREATE_ARGS: [&str; 3] = ["", "", ""];
+/// Keys of `create-worktree` that only the cockpit layer, outside the `mcp` profile, may send.
+/// Present with any value (also `false` or `null`) from another layer or profile, the request is
+/// `not-available-for-layer`.
+pub const COCKPIT_ONLY_CREATE_ARGS: [&str; 3] = ["path", "reuse_branch", "seed_copy"];
 
-/// A branch an agent may ask for (D17, D20). Signature stub: accepts everything until T001.
+/// The folder that names GitRaptor's own branches (the seed, and whatever comes after it).
+const RESERVED_BRANCH_NAMESPACE: &str = "gitraptor";
+
+/// A branch an agent may ask for, on top of [`check_new_branch`]: only `[A-Za-z0-9._/-]`, and
+/// outside the reserved `gitraptor/` namespace (`gitraptor` itself or as a folder prefix, ASCII
+/// case folded). The cockpit layer outside the `mcp` profile does not go through it.
 ///
 /// # Errors
-/// Stub: never.
-pub fn check_agent_branch(_name: &str) -> Result<(), Invalid> {
+/// An [`Invalid`] naming the `branch` field.
+pub fn check_agent_branch(name: &str) -> Result<(), Invalid> {
+    let bad = |why| Invalid::new("branch", why);
+    if !name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-'))
+    {
+        return Err(bad("contains a character outside [A-Za-z0-9._/-]"));
+    }
+    let first = name.split('/').next().unwrap_or(name);
+    if first.eq_ignore_ascii_case(RESERVED_BRANCH_NAMESPACE) {
+        return Err(bad("the gitraptor/ namespace is reserved"));
+    }
     Ok(())
 }
 
-/// The path of a new worktree from the template. Signature stub: refuses until T001.
+/// The path of a new worktree: the template rendered, or `<parent>/<repo>-<branch>` without one.
+/// `input.branch` is already sanitized ([`sanitized_branch`]).
 ///
 /// # Errors
-/// Stub: always.
+/// An [`Invalid`] naming the `path` field when the result breaks the template's rules.
 pub fn worktree_path_from_template(
-    _template: Option<&PathTemplate>,
-    _input: &TemplateInput<'_>,
+    template: Option<&PathTemplate>,
+    input: &TemplateInput<'_>,
 ) -> Result<std::path::PathBuf, Invalid> {
-    Err(Invalid::new("path", "not implemented"))
+    let rendered = match template {
+        Some(t) => t.render(input),
+        None => PathTemplate::default_template().render(input),
+    };
+    rendered.map_err(|e| Invalid::new("path", e.as_str()))
 }
 
 // ----- Methods ---------------------------------------------------------------
@@ -1046,6 +1093,23 @@ pub enum RejectReason {
     GuardrailsConfirmationRequired,
     /// The new path of a worktree is refused (H-02).
     NewPathRefused,
+    /// The new branch collides with a local branch: the same name, a case variant, or one of the
+    /// two is a folder prefix of the other. Additive.
+    BranchExists,
+    /// Something already exists at the new worktree's path. Additive.
+    NewPathExists,
+    /// The operation needs a confirmed base branch, and there is none. Additive.
+    BaseUnconfirmed,
+    /// The confirmed base branch has no local ref; never taken from a remote. Additive.
+    BaseMissing,
+    /// An agent's branch inside the reserved `gitraptor/` namespace or outside the safe
+    /// charset. Additive.
+    InvalidBranch,
+    /// The new path's volume is below the free-space floor (agents only). Additive.
+    NoFreeSpace,
+    /// The repo reached `worktree.agentRepoLimit`, counted from the oplog (agents only).
+    /// Additive.
+    RepoWorktreeLimit,
     /// Too many requests wait for this repo.
     QueueFull,
     /// The daemon is stopping.

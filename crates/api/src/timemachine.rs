@@ -164,6 +164,19 @@ pub struct OperationRunResult {
     /// The commit a `commit` plan made; only with `operation.commit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<CommitDone>,
+    /// The worktree a `create-worktree` plan made; only with `operation.create-worktree`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<CreatedWorktree>,
+}
+
+/// The worktree an executed `create-worktree` plan made (only with `operation.create-worktree`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreatedWorktree {
+    /// The canonical path Git received; a path is not a name, so it is never trimmed.
+    pub path: Untrusted,
+    /// The short branch name.
+    pub branch: UntrustedName,
 }
 
 /// `operation.run` result for an MCP connection: structured fields only, no
@@ -179,6 +192,9 @@ pub struct McpOperationRunResult {
     /// The commit a `commit` plan made; only with `operation.commit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<CommitDone>,
+    /// The worktree a `create-worktree` plan made; only with `operation.create-worktree`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<CreatedWorktree>,
 }
 
 impl OperationRunResult {
@@ -195,6 +211,7 @@ impl OperationRunResult {
                 .collect(),
             outcome: self.outcome,
             commit: self.commit.clone(),
+            created: self.created.clone(),
         }
     }
 }
@@ -1509,6 +1526,7 @@ mod tests {
             layer: Layer::Mcp,
             git_output: Some(Untrusted::new("hook said hi")),
             commit: None,
+            created: None,
         };
         let shown = result.changed_refs[0].sanitized();
         assert!(!shown.contains('\u{1b}') && !shown.contains('\u{7}'));

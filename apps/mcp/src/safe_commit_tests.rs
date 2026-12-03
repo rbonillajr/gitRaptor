@@ -450,6 +450,7 @@ fn outcome(paths: Vec<Untrusted>, total: u32) -> CommitOutcome {
                 paths,
                 paths_total: total,
             }),
+            created: None,
         },
         worktree: UntrustedName::new("shop-feat-a"),
     }
