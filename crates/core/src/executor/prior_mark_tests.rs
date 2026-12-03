@@ -87,6 +87,7 @@ impl ProtectedStep for Recorded {
             outcome: None,
             git_output: None,
             new_commit: None,
+            created_worktree: None,
         })
     }
 }
