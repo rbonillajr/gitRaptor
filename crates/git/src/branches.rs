@@ -4,8 +4,8 @@
 use std::time::Instant;
 
 use crate::ReadError;
-use crate::refname::RefName;
 use crate::reader::{Count, RepoReader};
+use crate::refname::RefName;
 
 /// Local branch or remote-tracking branch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
