@@ -2,9 +2,9 @@
 id: DS-US-DSK-001
 title: "Dev Spec — Añadir un repo desde la app y la puerta de escritura del backend"
 type: dev-spec
-status: spec-ready
+status: partially-implemented
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-12-02
 story: US-DSK-001
 feature: desktop
 domain: GRP
@@ -206,7 +206,7 @@ classDiagram
     Ctx --> write_gate : mode_for con el hello vigente
     Ctx "1" --> "0..1" AddTarget : un destino a la vez, de un solo uso
     AddTarget ..> shell_command : comando copiable
-    EngineCenter --> AddRepoFlow : vista vacía y descubiertos
+    EngineCenter --> AddRepoFlow : montado una vez; lo abren la vista vacía, los descubiertos y la barra lateral
     AddRepoFlow --> repo_add : solo en os-factor
     classDef nuevo fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef modificado fill:#fef3c7,stroke:#d97706,color:#78350f
@@ -640,7 +640,7 @@ export type RepoAddResultDto =
 | `NEXT_ID` (`static AtomicU64`) | Proceso, monotónico; da `t<n>` y `c<n>` | Un id nunca se reutiliza entre sesiones (L-02) |
 | `Ctx.target` (`Option<AddTarget>`) | Sesión del supervisor; se sustituye al elegir, se consume al añadir, se vacía al salir de `session` | La ruta cruda no sobrevive a una conexión con otro perfil (L-01) |
 | `Ctx.discovered_raw` | Sesión; se vacía con `Discovered { replace: true }` y al salir de `session` | Los `candidateId` solo valen para la lista que el webview tiene |
-| `Ctx.add_in_flight` y `Ctx.last_add_at` | Sesión; se vacían al salir de `session` | Uno en vuelo y 5 s entre dos (L-03) |
+| `AddTarget.adding` y `Ctx.last_add_at` | Sesión; se vacían al salir de `session` | Uno en vuelo (la llamada es síncrona en el hilo del supervisor) y 5 s entre dos (L-03) |
 | `WriteToken` | Una orden: lo crea `admit`, viaja en `HubCmd::RepoAdd` y lo consume `write_repo_add` | Ninguna orden de escritura existe sin pasar la puerta (M-02) |
 | Entrada `engineKeys.addRepo` de TanStack Query | Webview; se vacía con cada `session` | Refleja el destino del backend, no lo inventa |
 
@@ -740,10 +740,10 @@ export interface AddRepoEntry { target: RepoTargetDto | null; result: RepoAddRes
 export function useAddRepo(): { state: AddRepoState; pick: (candidateId?: string) => void; add: () => void; reset: () => void };
 
 // apps/desktop/src/onboarding/AddRepoFlow.tsx (T005): the Dialog of a2 and its opener
-export interface AddRepoFlowProps { open: boolean; onOpenChange: (open: boolean) => void; candidateId?: string; returnFocusRef: RefObject<HTMLElement | null> }
-export function AddRepoFlow(props: AddRepoFlowProps): JSX.Element;
+// Construido (2026-12-02): sin props; el estado abierto/cerrado vive en la store useAddRepoUi (useAddRepo.ts) y el componente se monta una vez en EngineCenter.
+export function AddRepoFlow(): JSX.Element;
 
-// apps/desktop/src/engine/EngineCenter.tsx (T005): NoRepos mounts AddRepoFlow from onb.cta and from each candidate's Watch
+// apps/desktop/src/engine/EngineCenter.tsx (T005): mounts AddRepoFlow once; onb.cta, each candidate's Watch and the RepoTreeContainer button open it through useAddRepoUi
 ```
 
 ### Textos del catálogo
@@ -957,3 +957,5 @@ Corre `/security-review --scope devspec docs/requirements/features/desktop/dev-s
 | G6 | `LinkError::Refused` gana `data` (T003 paso 1). DS-US-DSK-005 añade `Link::submit` en el mismo archivo; las dos son aditivas, pero `Refused { code }` sin `..` deja de compilar en cualquier rama que no se haya rebasado | Integrar después de 005 o rebasar; avisar al worker que vaya segundo | Orquestador |
 | G7 | La ruta de `raptor` del comando copiable usa `global_roots` (repos observados) para descartar un `raptor` que cuelgue de uno (L-02, ADR-GRP-017 § 5). El destino todavía no está observado, así que un `raptor` dentro de la carpeta elegida no se descarta por esa regla; `raptor_path` solo acepta el ejecutable que sirve al daemon o el del bundle, nunca uno de la carpeta elegida, así que no cambia la seguridad | Ninguna | — |
 | G8 | La puerta de escritura (P1) y el patrón `commands/write/` se diseñaron para 002 y 006: 002 añade `guard_install` (factor por acción, y la acción compuesta con `repo_add`), 006 añade `undo` con `WriteKind::Session` y la capacidad `presence.session`. Ninguna de las dos necesita otra puerta ni otro módulo | Citar esta Dev Spec en DS-US-DSK-002 y DS-US-DSK-006 | Arquitecto |
+
+Implementado en: PR #<PR> (T001 a T005 de la Dev Spec, sin certificar, modo copy-only: puerta de escritura, `repo_pick` y `repo_add`, destino en el supervisor y flujo de la pantalla en en/es). Falta: el camino con factor del SO (T006, bloqueado por G1/DEP-DSK-1; hasta entonces `repo_add` responde `presence-unavailable` y la app enseña el comando copiable) y la verificación manual en macOS (T007); Windows y Linux, en la etapa de validación multiplataforma.

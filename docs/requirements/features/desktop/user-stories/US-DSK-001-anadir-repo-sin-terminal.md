@@ -2,10 +2,10 @@
 id: US-DSK-001
 title: "El novato añade su repo a GitRaptor desde la app sin abrir una terminal"
 type: us
-status: ready
+status: partially-implemented
 priority: high
 created: 2026-10-28
-updated: 2026-11-10
+updated: 2026-12-02
 feature: desktop
 blocked_by: []
 source: inline
@@ -87,3 +87,5 @@ _Pendiente — lo completa el Arquitecto en Fase 2 (el PO no llena esta sección
 
 - **Diseño:** [design-flow.md](../design/design-flow.md) (DSF-DSK-001), flujo de onboarding.
 - **Dev Spec:** [DS-US-DSK-001](../dev-specs/US-DSK-001-anadir-repo-sin-terminal.md) (`spec-ready`, 2026-11-10). Decisiones de frontera P1 a P7 pendientes de validación por el orquestador; T006 (factor del SO) espera a G1.
+
+Implementado en: PR #<PR> (T001 a T005 de la Dev Spec, sin certificar, modo copy-only: puerta de escritura, `repo_pick` y `repo_add`, destino en el supervisor y flujo de la pantalla en en/es). Falta: el camino con factor del SO (T006, bloqueado por G1/DEP-DSK-1; hasta entonces `repo_add` responde `presence-unavailable` y la app enseña el comando copiable) y la verificación manual en macOS (T007); Windows y Linux, en la etapa de validación multiplataforma.
