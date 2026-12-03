@@ -209,7 +209,7 @@ Estados (al 2026-10-28, sacados de [release-status.md](release-status.md)): **I*
 | US-MCP-009, US-MCP-010 | `safe_commit` y archivos nombrados | Must | P (PR #289) | Se liberan juntas con US-MCP-011 (G2 y G4 de DS-US-MCP-009) |
 | US-MCP-013 | "Necesita al humano" | Must | P (PR #267) | Contrato y ejecutor hechos; aceptación de extremo a extremo en US-MCP-009 |
 | US-MCP-011, US-MCP-012, US-MCP-018 | Worktree esperado, `undo`, `safe_rebase` | Must | Pend | — (TS-CKP-003 ya está implementada) |
-| US-MCP-019 | `create_worktree` | Must, **movida a M3** (2026-11-21) | Hecho (PR #391; SIN CERTIFICAR, 2026-12-03) | Prerrequisito de US-WTL-001 y US-CKP-018 (Must de M3); `implemented` (2026-12-03), DS `implemented`; su tope de agentes es US-GRP-024 (criterio 12 de M3) |
+| US-MCP-019 | `create_worktree` | Must, **movida a M3** (2026-11-21) | Hecho (PR #392; SIN CERTIFICAR, 2026-12-03) | Prerrequisito de US-WTL-001 y US-CKP-018 (Must de M3); `implemented` (2026-12-03), DS `implemented`; su tope de agentes es US-GRP-024 (criterio 12 de M3) |
 | US-MCP-016 | `check_conflicts` | Must | Pend | TS-CKP-001 (en parte) |
 | US-MCP-015 | Métricas del MCP | Should | Pend | — |
 | INF-MCP-001 | Corpus de seguridad en CI | Must | P | Casos de las herramientas futuras; Linux y Windows (XP-42) |
