@@ -30,6 +30,8 @@ pub const SUPPORTED_KEYWORDS: &[&str] = &[
     "x-gitraptor-levels",
     "x-gitraptor-patterns",
     "x-gitraptor-types",
+    "x-gitraptor-path-template",
+    "x-gitraptor-drop-out-of-range",
 ];
 
 /// The schema generated from the types now.
