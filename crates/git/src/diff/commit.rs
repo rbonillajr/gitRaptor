@@ -230,6 +230,17 @@ impl RepoReader {
         limits: &DiffLimits,
         stop: &dyn Fn() -> bool,
     ) -> Result<bool, ReadError> {
+        self.reached_from_shown_refs(wanted, limits.deadline, stop)
+    }
+
+    /// The walk behind [`Self::reachable`], shared with the history pages so both accept the same
+    /// commits.
+    pub(crate) fn reached_from_shown_refs(
+        &self,
+        wanted: &[gix::ObjectId],
+        deadline: Instant,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<bool, ReadError> {
         let tips = self.reachability_tips()?;
         if tips.is_empty() {
             return Ok(false);
@@ -246,7 +257,7 @@ impl RepoReader {
             if n >= MAX_ANCESTRY_WALK {
                 return Ok(false);
             }
-            if n % WALK_CHECK_EVERY == 0 && (stop() || Instant::now() >= limits.deadline) {
+            if n % WALK_CHECK_EVERY == 0 && (stop() || Instant::now() >= deadline) {
                 return Ok(false);
             }
             let id = info.map_err(|e| unavailable(&e))?.id;
