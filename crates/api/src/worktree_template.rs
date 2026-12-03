@@ -154,6 +154,16 @@ impl PathTemplate {
         if !literal.is_empty() {
             segments.push(Segment::Literal(literal));
         }
+        // Only `~/`, `<padre>` or a rooted literal can start an absolute path: anything else is
+        // refused here, so a relative template never reaches the configuration.
+        let rooted = match segments.first() {
+            Some(Segment::Home | Segment::Parent) => true,
+            Some(Segment::Literal(text)) => Path::new(text).has_root(),
+            _ => false,
+        };
+        if !rooted {
+            return Err(TemplateError::NotAbsolute);
+        }
         Ok(Self { segments })
     }
 

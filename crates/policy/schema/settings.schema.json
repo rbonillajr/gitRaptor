@@ -17,6 +17,21 @@
       ],
       "type": "string"
     },
+    "Cockpit": {
+      "description": "`cockpit` section.",
+      "properties": {
+        "worktreePathTemplate": {
+          "description": "Where a new worktree goes: `~/` (only first), `<padre>`, `<repo>` and `<rama>`, nothing\nelse. A value that does not parse is dropped with a diagnostic and the default\n(`<padre>/<repo>-<rama>`) rules.",
+          "type": "string",
+          "x-gitraptor-levels": [
+            "profile",
+            "local"
+          ],
+          "x-gitraptor-path-template": true
+        }
+      },
+      "type": "object"
+    },
     "CommitAuthorship": {
       "description": "`policies.commitAuthorship`.",
       "properties": {
@@ -414,6 +429,24 @@
         }
       },
       "type": "object"
+    },
+    "Worktree": {
+      "description": "`worktree` section.",
+      "properties": {
+        "agentRepoLimit": {
+          "description": "Most worktrees agents may have created in one repo that still exist (32 when absent).\nA value out of range is dropped with a diagnostic and the default rules.",
+          "format": "uint32",
+          "maximum": 256,
+          "minimum": 1,
+          "type": "integer",
+          "x-gitraptor-drop-out-of-range": true,
+          "x-gitraptor-levels": [
+            "profile",
+            "local"
+          ]
+        }
+      },
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -427,6 +460,10 @@
         "team",
         "local"
       ]
+    },
+    "cockpit": {
+      "$ref": "#/$defs/Cockpit",
+      "description": "Cockpit values (ADR-GRP-007, Cockpit amendment). Never at the team level."
     },
     "engine": {
       "$ref": "#/$defs/Engine",
@@ -443,6 +480,10 @@
     "timeMachine": {
       "$ref": "#/$defs/TimeMachine",
       "description": "Time Machine values (ADR-TMC-007)."
+    },
+    "worktree": {
+      "$ref": "#/$defs/Worktree",
+      "description": "Worktree values (ADR-GRP-007). Never at the team level."
     }
   },
   "title": "GitRaptor settings",

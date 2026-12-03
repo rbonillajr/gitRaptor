@@ -24,27 +24,38 @@ pub struct Settings {
     /// Time Machine values (ADR-TMC-007).
     #[serde(rename = "timeMachine")]
     pub time_machine: Option<TimeMachine>,
-    /// Signature stub (US-MCP-019 T002): not read from a document and not in the schema yet.
-    #[serde(skip)]
-    #[schemars(skip)]
+    /// Cockpit values (ADR-GRP-007, Cockpit amendment). Never at the team level.
     pub cockpit: Option<Cockpit>,
-    /// Signature stub (US-MCP-019 T002): not read from a document and not in the schema yet.
-    #[serde(skip)]
-    #[schemars(skip)]
+    /// Worktree values (ADR-GRP-007). Never at the team level.
     pub worktree: Option<Worktree>,
 }
 
-/// `cockpit` section. Signature stub (US-MCP-019 T002).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// `cockpit` section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct Cockpit {
+    /// Where a new worktree goes: `~/` (only first), `<padre>`, `<repo>` and `<rama>`, nothing
+    /// else. A value that does not parse is dropped with a diagnostic and the default
+    /// (`<padre>/<repo>-<rama>`) rules.
+    #[schemars(extend("x-gitraptor-levels" = ["profile", "local"]))]
+    #[schemars(extend("x-gitraptor-path-template" = true))]
     pub worktree_path_template: Option<String>,
 }
 
-/// `worktree` section. Signature stub (US-MCP-019 T002).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// `worktree` section.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct Worktree {
+    /// Most worktrees agents may have created in one repo that still exist (32 when absent).
+    /// A value out of range is dropped with a diagnostic and the default rules.
+    #[schemars(range(min = 1, max = 256))]
+    #[schemars(extend("x-gitraptor-levels" = ["profile", "local"]))]
+    #[schemars(extend("x-gitraptor-drop-out-of-range" = true))]
     pub agent_repo_limit: Option<u32>,
 }
+
+/// `worktree.agentRepoLimit` when no level sets it.
+pub const DEFAULT_AGENT_REPO_LIMIT: u32 = 32;
 
 /// `engine` section.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, JsonSchema)]
