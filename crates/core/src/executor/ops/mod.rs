@@ -9,12 +9,12 @@ mod snapshot;
 #[cfg(debug_assertions)]
 mod test_arms;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub use commit::CommitEnv;
 pub(crate) use commit::take_refused_path;
 
-use gitraptor_api::catalog::{OperationArgs, OperationId, entry};
+use gitraptor_api::catalog::{OperationArgs, OperationId, RejectReason, entry};
 
 #[cfg(test)]
 use super::NoGuardrails;
@@ -25,7 +25,15 @@ use crate::timemachine::protected::{
 };
 
 /// The operations this build serves.
-const ARMS: &[OperationId] = &[OperationId::Commit, OperationId::Snapshot];
+const ARMS: &[OperationId] = &[
+    OperationId::Commit,
+    OperationId::Snapshot,
+    OperationId::CreateWorktree,
+];
+
+/// The site of `create-worktree`, mounted once by the daemon and shared by every clone of the
+/// catalog (a clone made by `with_commit_env` before or after the mount sees it).
+type SiteCell = Arc<OnceLock<Arc<dyn create_worktree::site::WorktreeSite>>>;
 
 /// Dispatches by operation; holds only what the daemon read once at start.
 #[derive(Clone)]
@@ -33,6 +41,8 @@ pub struct ProductionCatalog {
     armed: Vec<OperationId>,
     /// The system Git and `HOME` of `commit`; `None`: `commit` is `git-unavailable`.
     commit_env: Option<CommitEnv>,
+    /// What `create-worktree` reads from the daemon; empty: that arm is not implemented.
+    site: SiteCell,
     /// The debug test arms, when the daemon was started for them (D14).
     #[cfg(debug_assertions)]
     test_arms: Option<test_arms::TestArms>,
@@ -61,6 +71,18 @@ impl OperationCatalog for ProductionCatalog {
         match operation {
             OperationId::Commit => commit::plan_op(self.commit_env.as_ref(), args, repo, facts),
             OperationId::Snapshot => snapshot::plan_op(facts),
+            // An explicit path still goes to the debug test arm the process tests use.
+            #[cfg(debug_assertions)]
+            OperationId::CreateWorktree
+                if self.test_arms.is_some()
+                    && matches!(args, OperationArgs::CreateWorktree(a) if a.path.is_some()) =>
+            {
+                test_arms::plan_op(operation, args, repo, facts)
+            }
+            OperationId::CreateWorktree => match self.site.get() {
+                Some(site) => create_worktree::plan_op(args, repo, facts, site.as_ref()),
+                None => Err(PlanError::NotImplemented),
+            },
             #[cfg(debug_assertions)]
             _ if self.test_arms.is_some() => test_arms::plan_op(operation, args, repo, facts),
             _ => Err(PlanError::NotImplemented),
@@ -70,6 +92,15 @@ impl OperationCatalog for ProductionCatalog {
     fn step(&self, plan: &StepPlan<'_>) -> Result<Box<dyn ProtectedStep>, StepError> {
         if plan.operation == OperationId::Commit && self.armed.contains(&plan.operation) {
             return commit::step(self.commit_env.as_ref(), plan);
+        }
+        let explicit_path =
+            matches!(plan.args, OperationArgs::CreateWorktree(a) if a.path.is_some());
+        if plan.operation == OperationId::CreateWorktree && !explicit_path {
+            return create_worktree::step(
+                self.commit_env.as_ref(),
+                self.site.get().map(|s| s.as_ref()),
+                plan,
+            );
         }
         #[cfg(debug_assertions)]
         if let Some(arms) = &self.test_arms
@@ -84,6 +115,25 @@ impl OperationCatalog for ProductionCatalog {
 
     fn armed(&self) -> &[OperationId] {
         &self.armed
+    }
+
+    fn agent_admission(
+        &self,
+        operation: OperationId,
+        args: &OperationArgs,
+        repo: &RepoHandle,
+    ) -> Result<(), RejectReason> {
+        match (operation, self.site.get()) {
+            (OperationId::CreateWorktree, Some(site)) if self.armed.contains(&operation) => {
+                create_worktree::agent_admission(args, repo, site.as_ref())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn attach_site(&self, site: Arc<dyn create_worktree::site::WorktreeSite>) {
+        // Mounted once; a second mount keeps the first.
+        let _ = self.site.set(site);
     }
 
     fn with_commit_env(&self, env: CommitEnv) -> Option<Arc<dyn OperationCatalog>> {
@@ -112,7 +162,12 @@ impl OperationsWiring {
         let mut arms: Vec<OperationId> = ARMS.to_vec();
         #[cfg(debug_assertions)]
         let test = requested.then(|| {
-            arms.extend(test_arms::TEST_ARMS.iter().copied());
+            // `create-worktree` is armed already: each operation is listed once.
+            for op in test_arms::TEST_ARMS {
+                if !arms.contains(op) {
+                    arms.push(*op);
+                }
+            }
             test_arms::TestArms::from_env(env)
         });
         #[cfg(not(debug_assertions))]
@@ -127,6 +182,7 @@ impl OperationsWiring {
             catalog: Arc::new(ProductionCatalog {
                 armed,
                 commit_env: None,
+                site: SiteCell::default(),
                 #[cfg(debug_assertions)]
                 test_arms: test,
             }),

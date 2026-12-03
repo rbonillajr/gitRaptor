@@ -4,7 +4,7 @@
 //! runs (§ 5): the parent exists, no component is a symbolic link (`lstat`), the parent belongs to
 //! the user and is not writable by the group or others, the path stays outside every `.git`, the
 //! profile and every observed worktree, and its last component does not exist. The path given to
-//! Git is the canonical one. The template that builds the path is US-CKP-018's.
+//! Git is the canonical one. The path itself is built by `worktree_path_from_template`.
 
 use std::path::{Component, Path, PathBuf};
 
