@@ -33,6 +33,16 @@ impl Daemon {
                 home: self.config.env.get("HOME").map(std::path::PathBuf::from),
             });
         }
+        // `create-worktree` reads the base, the template and the protected roots fresh, from the
+        // same profile and home.
+        ops.catalog.attach_site(Arc::new(
+            crate::executor::ops::create_worktree::site::DaemonSite::new(
+                self.profile.dirs().clone(),
+                Arc::clone(&self.tm),
+            )
+            .with_home(self.config.env.get("HOME").map(std::path::PathBuf::from))
+            .with_log(self.logger.clone()),
+        ));
         let presence = crate::timemachine::protected::backend::profile_presence(
             self.profile.dirs().clone(),
             Arc::clone(&self.tm),

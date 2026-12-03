@@ -155,6 +155,17 @@ pub trait ProtectedBackend: Send + Sync {
     ) -> Result<OpPlan, PlanError>;
     /// The step that runs a plan whose fingerprint was just checked.
     fn step(&self, plan: &StepPlan<'_>) -> Result<Box<dyn ProtectedStep>, StepError>;
+    /// The checks only an agent gets before the plan (layer `mcp` or the `mcp` profile). The
+    /// default admits everything; the daemon's backend asks its catalog.
+    fn agent_admission(
+        &self,
+        operation: OperationId,
+        args: &OperationArgs,
+        repo: &RepoHandle,
+    ) -> Result<(), RejectReason> {
+        let _ = (operation, args, repo);
+        Ok(())
+    }
     /// Live sessions of other agents in the request's worktree. The default (nobody) is for
     /// test doubles only; the daemon's backend reads its profile.
     fn live_sessions(&self, repo: &RepoHandle) -> Result<Vec<String>, RejectReason> {
