@@ -1,6 +1,8 @@
 //! `repo_pick`: choose the folder to add, by the native folder dialog or from a discovered
 //! candidate. The webview never sends a path.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use serde::Deserialize;
 use tauri_plugin_dialog::DialogExt;
 
@@ -15,6 +17,9 @@ use crate::ipc::{self, CommandError};
 pub struct RepoPickParams {
     pub candidate_id: Option<String>,
 }
+
+/// Whether the native folder picker is open (one at a time).
+static PICKER_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Starts a pick; the folder arrives by the engine channel as `repoTarget` or `repoTargetNone`.
 /// It is `async` because the folder dialog blocks and must not hold the main thread.
@@ -36,10 +41,15 @@ pub async fn repo_pick(
             hub.send_pick(HubCmd::PickCandidate { candidate_id })?;
         }
         PickRoute::Folder => {
+            // One native picker at a time: a second request while it is open does nothing.
+            if PICKER_OPEN.swap(true, Ordering::AcqRel) {
+                return Ok(serde_json::json!({}));
+            }
             let picked = tauri::async_runtime::spawn_blocking(move || {
                 app.dialog().file().blocking_pick_folder()
             })
             .await;
+            PICKER_OPEN.store(false, Ordering::Release);
             let cmd = match picked {
                 Ok(Some(path)) => match path
                     .into_path()
