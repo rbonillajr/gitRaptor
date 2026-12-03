@@ -10,7 +10,12 @@ use gitraptor_desktop::commands::engine_retry::EngineRetryParams;
 use gitraptor_desktop::commands::engine_watch::EngineWatchParams;
 use gitraptor_desktop::commands::fleet_open::FleetOpenParams;
 use gitraptor_desktop::commands::guard_blocks::GuardBlocksParams;
+use gitraptor_desktop::commands::repo_pick::RepoPickParams;
+use gitraptor_desktop::commands::write::repo_add::RepoAddParams;
 use gitraptor_desktop::engine::link::{ConnectFailure, Connector, Link};
+use gitraptor_desktop::engine::write_gate::{
+    DAEMON_METHODS, RESERVED_DAEMON_METHODS, WRITE_COMMANDS,
+};
 use gitraptor_desktop::engine::{EngineHub, NotWatching};
 use gitraptor_desktop::ipc::{CommandError, from_body, parse};
 use serde::Deserialize;
@@ -19,6 +24,17 @@ use std::path::{Path, PathBuf};
 use tauri::ipc::InvokeBody;
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+/// The closed list after US-DSK-001, sorted as `commands_json` returns it.
+const SEVEN_COMMANDS: [&str; 7] = [
+    "app_info",
+    "engine_retry",
+    "engine_watch",
+    "fleet_open",
+    "guard_blocks",
+    "repo_add",
+    "repo_pick",
+];
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -109,8 +125,13 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
 
 /// Names of the functions right after a `#[tauri::command]` attribute.
 fn command_fns() -> Vec<String> {
+    command_fns_in("src/commands")
+}
+
+/// The same, only in the files under `dir` (relative to the crate).
+fn command_fns_in(dir: &str) -> Vec<String> {
     let mut names = Vec::new();
-    for file in rust_files(&Path::new(ROOT).join("src/commands")) {
+    for file in rust_files(&Path::new(ROOT).join(dir)) {
         let text = std::fs::read_to_string(&file)
             .unwrap()
             .replace("\r\n", "\n");
@@ -119,7 +140,11 @@ fn command_fns() -> Vec<String> {
             if line.trim() == "#[tauri::command]" {
                 for next in lines.by_ref() {
                     let t = next.trim();
-                    if let Some(rest) = t.strip_prefix("pub fn ").or_else(|| t.strip_prefix("fn "))
+                    if let Some(rest) = t
+                        .strip_prefix("pub async fn ")
+                        .or_else(|| t.strip_prefix("pub fn "))
+                        .or_else(|| t.strip_prefix("async fn "))
+                        .or_else(|| t.strip_prefix("fn "))
                     {
                         names.push(rest.split(['(', '<']).next().unwrap().trim().to_string());
                         break;
@@ -190,14 +215,8 @@ fn rejects<P: serde::de::DeserializeOwned>(body: Value) {
 fn d3_cmds_engine_commands_are_listed_and_allowed() {
     assert_eq!(
         commands_json(),
-        [
-            "app_info",
-            "engine_retry",
-            "engine_watch",
-            "fleet_open",
-            "guard_blocks"
-        ],
-        "D3-CMDS: commands.json is exactly app_info, engine_watch, engine_retry, fleet_open and guard_blocks"
+        SEVEN_COMMANDS,
+        "D3-CMDS: commands.json is exactly the seven commands (app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add)"
     );
     let text = std::fs::read_to_string(Path::new(ROOT).join("capabilities/main.json")).unwrap();
     let cap: Value = serde_json::from_str(&text).unwrap();
@@ -268,14 +287,8 @@ fn d3_cmds_engine_retry_needs_start_rejects_unknown_fields_and_is_not_watching_a
 fn fleet_open_is_in_the_closed_list_and_the_capability() {
     assert_eq!(
         commands_json(),
-        [
-            "app_info",
-            "engine_retry",
-            "engine_watch",
-            "fleet_open",
-            "guard_blocks"
-        ],
-        "D4-CMD: commands.json is the three of US-DSK-003 plus fleet_open and guard_blocks"
+        SEVEN_COMMANDS,
+        "D4-CMD: commands.json is exactly the seven commands (no relaxed contains)"
     );
     assert!(
         command_fns().iter().any(|c| c == "fleet_open"),
@@ -300,10 +313,7 @@ fn fleet_open_is_in_the_closed_list_and_the_capability() {
 fn fleet_open_verdict(body: &Value) -> Result<(), CommandError> {
     let params = parse::<FleetOpenParams>(body)?;
     let hub = EngineHub::new(Box::new(NoEngine), None);
-    hub.open(params.repo_id).map_err(|e| match e {
-        CommandError::InvalidParams => CommandError::InvalidParams,
-        CommandError::NotWatching => CommandError::NotWatching,
-    })
+    hub.open(params.repo_id)
 }
 
 #[test]
@@ -406,14 +416,8 @@ fn the_graph_adds_no_ipc_command() {
 fn guard_blocks_is_in_the_closed_list_and_the_capability() {
     assert_eq!(
         commands_json(),
-        [
-            "app_info",
-            "engine_retry",
-            "engine_watch",
-            "fleet_open",
-            "guard_blocks"
-        ],
-        "D7-WIRE: commands.json is exactly the five commands, with guard_blocks (no relaxed 'contains')"
+        SEVEN_COMMANDS,
+        "D7-WIRE: commands.json is exactly the seven commands, with guard_blocks (no relaxed 'contains')"
     );
     assert_eq!(
         command_fns(),
@@ -513,5 +517,315 @@ fn the_guard_log_adds_no_ipc_command_other_than_guard_blocks() {
         listed,
         ["guard_blocks"],
         "D7-WIRE: the only guard command is guard_blocks (never guard_exception, guard_cancel…)"
+    );
+}
+
+// ---------------------------------------------------------------- US-DSK-001 (T001, T002)
+
+fn permissions() -> Vec<String> {
+    let text = std::fs::read_to_string(Path::new(ROOT).join("capabilities/main.json")).unwrap();
+    let cap: Value = serde_json::from_str(&text).unwrap();
+    cap["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn repo_commands_are_in_the_closed_list_and_the_capability() {
+    assert_eq!(
+        commands_json(),
+        SEVEN_COMMANDS,
+        "W2: commands.json is exactly app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add"
+    );
+    assert_eq!(
+        command_fns(),
+        commands_json(),
+        "W2: the #[tauri::command] fns of src/commands are exactly the list (async ones included)"
+    );
+    let perms = permissions();
+    let expected: Vec<String> = SEVEN_COMMANDS
+        .iter()
+        .map(|c| format!("allow-{}", c.replace('_', "-")))
+        .collect();
+    for permission in &expected {
+        assert!(
+            perms.contains(permission),
+            "W2: capability main lacks {permission}"
+        );
+    }
+    let forbidden: Vec<&String> = perms
+        .iter()
+        .filter(|p| p.starts_with("dialog:") || p.starts_with("core:event:"))
+        .collect();
+    assert!(
+        forbidden.is_empty(),
+        "W2: capability main must hold no dialog:* or core:event:* permission: {forbidden:?}"
+    );
+    let allow: Vec<&String> = perms.iter().filter(|p| p.starts_with("allow-")).collect();
+    assert_eq!(
+        allow.len(),
+        expected.len(),
+        "W2: capability main allows exactly the seven commands: {allow:?}"
+    );
+    let handler = std::fs::read_to_string(Path::new(ROOT).join("src/commands/mod.rs")).unwrap();
+    for registered in ["repo_pick::repo_pick", "write::repo_add::repo_add"] {
+        assert!(
+            handler.contains(registered),
+            "W2: the invoke handler must register {registered}"
+        );
+    }
+}
+
+#[test]
+fn write_commands_live_in_commands_write_and_match_write_commands() {
+    let mut declared = command_fns_in("src/commands/write");
+    declared.sort();
+    let mut expected: Vec<String> = WRITE_COMMANDS.iter().map(|c| (*c).to_owned()).collect();
+    expected.sort();
+    assert_eq!(
+        WRITE_COMMANDS,
+        ["repo_add"],
+        "W2: WRITE_COMMANDS is exactly repo_add"
+    );
+    assert_eq!(
+        declared, expected,
+        "W2: the #[tauri::command] fns of src/commands/write are exactly WRITE_COMMANDS"
+    );
+    let outside: Vec<String> = command_fns()
+        .into_iter()
+        .filter(|c| !declared.contains(c))
+        .collect();
+    assert!(
+        !outside.iter().any(|c| WRITE_COMMANDS.contains(&c.as_str())),
+        "W2: a write command outside commands/write: {outside:?}"
+    );
+}
+
+fn id_cases(field: &str) -> Vec<Value> {
+    let envelope = |p: Value| json!({ "params": p });
+    vec![
+        envelope(json!({ field: "" })),
+        envelope(json!({ field: "a".repeat(129) })),
+        envelope(json!({ field: "é".repeat(65) })),
+        envelope(json!({ field: "t\u{0}1" })),
+        envelope(json!({ field: "t\n1" })),
+        envelope(json!({ field: "t\u{1b}]0;x\u{7}1" })),
+        envelope(json!({ field: "t\u{7f}1" })),
+    ]
+}
+
+/// What `repo_pick` and `repo_add` decide before the supervisor: the envelope, then the id, then
+/// the gate. With no session the gate is `read-only` (fails closed), so `not-watching` never shows.
+fn repo_pick_verdict(body: &Value) -> Result<(), CommandError> {
+    let params = parse::<RepoPickParams>(body)?;
+    EngineHub::new(Box::new(NoEngine), None)
+        .pick(params.candidate_id)
+        .map(|_| ())
+}
+
+fn repo_add_verdict(body: &Value) -> Result<(), CommandError> {
+    let params = parse::<RepoAddParams>(body)?;
+    EngineHub::new(Box::new(NoEngine), None).repo_add(params.target_id)
+}
+
+#[test]
+fn repo_pick_and_repo_add_reject_unknown_fields_and_bad_ids() {
+    for body in [
+        json!({"params": {"candidateId": "c1", "x": 1}}),
+        json!({"params": {"candidateId": "c1"}, "extra": 1}),
+        json!({"params": {"path": "/w/tienda"}}),
+        json!({"params": {"candidateId": 7}}),
+    ] {
+        assert_eq!(
+            repo_pick_verdict(&body),
+            Err(CommandError::InvalidParams),
+            "W2: repo_pick must reject {body} with invalid-params"
+        );
+    }
+    for body in id_cases("candidateId") {
+        assert_eq!(
+            repo_pick_verdict(&body),
+            Err(CommandError::InvalidParams),
+            "W2: repo_pick must reject {body} with invalid-params"
+        );
+    }
+    for body in [
+        json!({"params": {"targetId": "t1", "x": 1}}),
+        json!({"params": {"targetId": "t1"}, "extra": 1}),
+        json!({"params": {}}),
+        json!({"params": {"targetId": 7}}),
+        json!({"params": {"path": "/w/tienda"}}),
+    ] {
+        assert_eq!(
+            repo_add_verdict(&body),
+            Err(CommandError::InvalidParams),
+            "W2: repo_add must reject {body} with invalid-params"
+        );
+    }
+    for body in id_cases("targetId") {
+        assert_eq!(
+            repo_add_verdict(&body),
+            Err(CommandError::InvalidParams),
+            "W2: repo_add must reject {body} with invalid-params"
+        );
+    }
+    // The 128-byte limit is inclusive and `candidateId` is optional.
+    assert!(
+        parse::<RepoPickParams>(&json!({"params": {}})).is_ok(),
+        "W2: repo_pick takes no candidateId (the folder dialog)"
+    );
+    assert_eq!(
+        repo_add_verdict(&json!({"params": {"targetId": "a".repeat(128)}})),
+        Err(CommandError::ReadOnly),
+        "W2: an id of exactly 128 bytes passes the id check"
+    );
+}
+
+#[test]
+fn repo_add_without_a_session_is_read_only_not_not_watching() {
+    let hub = EngineHub::new(Box::new(NoEngine), None);
+    assert_eq!(
+        hub.repo_add("t1".to_owned()),
+        Err(CommandError::ReadOnly),
+        "W2/P6: repo_add without a session must be read-only (the default mode fails closed)"
+    );
+    assert_eq!(
+        serde_json::to_value(CommandError::ReadOnly).unwrap(),
+        json!({"code": "read-only"}),
+        "W2: ReadOnly serialises as read-only"
+    );
+    assert_eq!(
+        serde_json::to_value(CommandError::PresenceUnavailable).unwrap(),
+        json!({"code": "presence-unavailable"}),
+        "W2: PresenceUnavailable serialises as presence-unavailable"
+    );
+}
+
+/// The `methods::X` constant of each `.call(` or `.submit(` in `src-tauri/src`, as the method
+/// name. An unknown constant fails the test: whoever adds a method decides if it is reserved.
+fn called_methods() -> Vec<String> {
+    use gitraptor_api::methods;
+    let resolve = |ident: &str| -> &'static str {
+        match ident {
+            "DISCOVERY_CANDIDATES" => methods::DISCOVERY_CANDIDATES,
+            "ENGINE_SNAPSHOT" => methods::ENGINE_SNAPSHOT,
+            "EVENTS_UNSUBSCRIBE" => methods::EVENTS_UNSUBSCRIBE,
+            "GRAPH_LANES" => methods::GRAPH_LANES,
+            "GUARD_LOG" => methods::GUARD_LOG,
+            "GUARD_STATUS" => methods::GUARD_STATUS,
+            "PREDICTION_LIST" => methods::PREDICTION_LIST,
+            "REPO_ADD" => methods::REPO_ADD,
+            "REPO_LOCATE" => methods::REPO_LOCATE,
+            "SCOPE_SNAPSHOT" => methods::SCOPE_SNAPSHOT,
+            "SCOPE_SUBSCRIBE" => methods::SCOPE_SUBSCRIBE,
+            "SESSIONS_LIST" => methods::SESSIONS_LIST,
+            other => panic!("W2: the backend calls methods::{other}; add it to DAEMON_METHODS"),
+        }
+    };
+    let mut found = std::collections::BTreeSet::new();
+    for file in rust_files(&Path::new(ROOT).join("src")) {
+        let text = std::fs::read_to_string(&file).unwrap();
+        for opener in [".call(", ".submit("] {
+            for part in text.split(opener).skip(1) {
+                let arg = part.split([',', ')']).next().unwrap_or("").trim();
+                if let Some(ident) = arg.strip_prefix("methods::") {
+                    found.insert(resolve(ident).to_owned());
+                }
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+#[test]
+fn the_backend_calls_only_the_listed_daemon_methods() {
+    let mut listed: Vec<String> = DAEMON_METHODS.iter().map(|m| (*m).to_owned()).collect();
+    listed.sort();
+    listed.dedup();
+    assert_eq!(
+        called_methods(),
+        listed,
+        "W2/P2: the daemon methods the backend passes to link.call or submit must be exactly DAEMON_METHODS \
+         (the plan's list leaves out graph.lanes, which main already calls)"
+    );
+}
+
+/// The name of the function that holds the line `at` of `text`: the nearest `fn` before it.
+fn enclosing_fn(text: &str, at: usize) -> String {
+    text.lines()
+        .take(at + 1)
+        .collect::<Vec<_>>()
+        .iter()
+        .rev()
+        .find_map(|l| {
+            let t = l.trim_start();
+            let t = t.strip_prefix("pub ").unwrap_or(t);
+            let t = t.strip_prefix("pub(crate) ").unwrap_or(t);
+            t.strip_prefix("fn ")
+                .map(|r| r.split(['(', '<']).next().unwrap_or("").to_owned())
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn reserved_methods_are_called_only_from_the_write_handler() {
+    use gitraptor_api::methods;
+    let idents = [(methods::REPO_ADD, "REPO_ADD")];
+    assert_eq!(
+        RESERVED_DAEMON_METHODS,
+        [methods::REPO_ADD],
+        "W2: the reserved daemon methods are exactly repo.add"
+    );
+    for reserved in RESERVED_DAEMON_METHODS {
+        let ident = idents
+            .iter()
+            .find(|(name, _)| name == reserved)
+            .map(|(_, ident)| format!("methods::{ident}"))
+            .expect("a reserved method this test knows");
+        let mut users = Vec::new();
+        for file in rust_files(&Path::new(ROOT).join("src")) {
+            if file.ends_with("engine/write_gate.rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                if line.trim_start().starts_with("//") || !line.contains(&ident) {
+                    continue;
+                }
+                let name = file.file_name().unwrap().to_string_lossy().into_owned();
+                users.push((name, enclosing_fn(&text, n)));
+            }
+        }
+        assert!(
+            !users.is_empty(),
+            "W2/P2: {reserved} is called by nobody: write_repo_add must pass {ident} to the link"
+        );
+        for (file, function) in &users {
+            assert!(
+                file == "supervisor.rs" && function == "write_repo_add",
+                "W2/P2: {reserved} appears in {file} fn {function}; only write_repo_add of supervisor.rs may pass it"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_backend_never_listens_to_webview_events() {
+    for file in rust_files(&Path::new(ROOT).join("src")) {
+        let text = std::fs::read_to_string(&file).unwrap();
+        for needle in [".listen(", "listen_any("] {
+            assert!(
+                !text.contains(needle),
+                "W2/I-01: {} listens to webview events ({needle})",
+                file.display()
+            );
+        }
+    }
+    assert!(
+        !rust_files(&Path::new(ROOT).join("src")).is_empty(),
+        "W2: src-tauri/src has Rust files to scan"
     );
 }

@@ -12,6 +12,7 @@
   "discovered": {
     "candidates": [
       {
+        "candidateId": "c7",
         "name": "delta",
         "path": "/Users/me/code/delta"
       }
@@ -678,6 +679,7 @@
     "activity": true,
     "daemonVersion": "0.1.0",
     "discovery": true,
+    "mode": "copy-only",
     "protocol": 9,
     "restricted": false,
     "type": "session"
@@ -893,5 +895,66 @@
         }
       }
     ]
+  },
+  "repoTarget": {
+    "target": {
+      "command": {
+        "command": "'/opt/raptor' 'repo' 'add' '--' '/w/nuevo'",
+        "state": "offered"
+      },
+      "mode": "copy-only",
+      "name": "nuevo",
+      "path": "/w/nuevo",
+      "state": {
+        "state": "not-observed"
+      },
+      "targetId": "t3"
+    },
+    "type": "repoTarget"
+  },
+  "repoTargetObserved": {
+    "target": {
+      "command": {
+        "reason": "raptor-unknown",
+        "state": "not-offered"
+      },
+      "mode": "os-factor",
+      "name": "tienda",
+      "path": "/w/tienda",
+      "state": {
+        "repoId": "tienda",
+        "state": "observed"
+      },
+      "targetId": "t4"
+    },
+    "type": "repoTarget"
+  },
+  "repoTargetNone": {
+    "cause": "unknown-candidate",
+    "type": "repoTargetNone"
+  },
+  "repoAddResult": {
+    "result": {
+      "outcome": "new",
+      "repoId": "repo-nuevo",
+      "status": "added"
+    },
+    "targetId": "t3",
+    "type": "repoAddResult"
+  },
+  "repoAddResultRejected": {
+    "result": {
+      "reason": "not-a-repo",
+      "status": "rejected"
+    },
+    "targetId": "t3",
+    "type": "repoAddResult"
+  },
+  "repoAddResultReadOnly": {
+    "result": {
+      "status": "read-only"
+    },
+    "targetId": "t3",
+    "type": "repoAddResult"
   }
 }

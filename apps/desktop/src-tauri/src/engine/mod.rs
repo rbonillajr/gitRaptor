@@ -14,6 +14,7 @@ pub mod seq;
 pub mod shell_command;
 pub mod supervisor;
 pub mod wire;
+pub mod write_gate;
 
 use crate::ipc::CommandError;
 use link::Connector;
@@ -22,6 +23,13 @@ use supervisor::{HubCmd, Sink, SupervisorHandle};
 /// `retry` was asked before any `watch`: there is no supervisor to retry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotWatching;
+
+/// Where `repo_pick` goes: the native folder dialog or a discovered candidate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PickRoute {
+    Folder,
+    Candidate(String),
+}
 
 /// Tauri state: one per process, owns the supervisor from the first `watch` until `shutdown`.
 pub struct EngineHub {
@@ -100,6 +108,36 @@ impl EngineHub {
             Some(running) if running.send(HubCmd::GuardBlocks { repo_id }) => Ok(()),
             _ => Err(CommandError::NotWatching),
         }
+    }
+
+    /// Signature stub (US-DSK-001 T002).
+    #[must_use]
+    pub fn write_mode(&self) -> write_gate::WriteMode {
+        write_gate::WriteMode::ReadOnly
+    }
+
+    /// Signature stub (US-DSK-001 T002).
+    ///
+    /// # Errors
+    /// Stub: always `NotWatching`.
+    pub fn pick(&self, _candidate_id: Option<String>) -> Result<PickRoute, CommandError> {
+        Err(CommandError::NotWatching)
+    }
+
+    /// Signature stub (US-DSK-001 T002).
+    ///
+    /// # Errors
+    /// Stub: always `NotWatching`.
+    pub fn send_pick(&self, _cmd: HubCmd) -> Result<(), CommandError> {
+        Err(CommandError::NotWatching)
+    }
+
+    /// Signature stub (US-DSK-001 T002).
+    ///
+    /// # Errors
+    /// Stub: always `NotWatching`.
+    pub fn repo_add(&self, _target_id: String) -> Result<(), CommandError> {
+        Err(CommandError::NotWatching)
     }
 
     /// Asks the supervisor to stop without waiting for its thread, so the process can exit while a

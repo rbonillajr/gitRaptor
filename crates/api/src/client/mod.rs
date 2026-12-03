@@ -388,6 +388,11 @@ impl Client {
         &self.hello
     }
 
+    /// Signature stub (US-DSK-001 W5): the expert replaces the body.
+    pub fn accepted_capabilities(&self) -> &[String] {
+        &[]
+    }
+
     /// Capabilities this binary understands that the daemon does not serve
     /// (ADR-GRP-016 § 1): the daemon is older than this binary. Empty for a
     /// daemon of protocol 5 to 8, which the protocol number replaces.

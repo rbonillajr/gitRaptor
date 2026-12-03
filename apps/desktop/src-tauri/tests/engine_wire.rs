@@ -6,6 +6,10 @@
 use std::path::Path;
 
 use gitraptor_desktop::engine::wire::{
+    AddCommandDto, AddNotOffered, AddOutcome, AddRejection, RepoAddResultDto, RepoTargetDto,
+    TargetNoneCause, TargetState,
+};
+use gitraptor_desktop::engine::wire::{
     AgentDto, AttentionDto, Autostart, BaseDto, BaseStatus, BoundedCountDto, CandidateDto,
     ConfirmCommandDto, ConflictFileDto, ConflictFilesDto, ConflictKind, ConnState, CountDto,
     CountsDto, DaemonDto, DivergenceDto, EndCause, EngineDto, EngineMessage, EngineStateDto,
@@ -24,6 +28,7 @@ use gitraptor_desktop::engine::wire::{
     CommitDto, GraphBaseDto, GraphBaseGap, GraphCutDto, GraphDto, GraphUnavailableReason, LaneDto,
     LaneGapDto, LaneHeadDto, LaneStateDto,
 };
+use gitraptor_desktop::engine::write_gate::WriteMode;
 use serde_json::{Map, Value};
 
 fn repo(
@@ -258,6 +263,7 @@ fn examples() -> Vec<(&'static str, EngineMessage)> {
                 restricted: false,
                 activity: true,
                 discovery: true,
+                mode: WriteMode::CopyOnly,
             },
         ),
         (
@@ -332,6 +338,7 @@ fn examples() -> Vec<(&'static str, EngineMessage)> {
             "discovered",
             EngineMessage::Discovered {
                 candidates: vec![CandidateDto {
+                    candidate_id: "c7".to_owned(),
                     name: "delta".to_owned(),
                     path: "/Users/me/code/delta".to_owned(),
                 }],
@@ -502,6 +509,70 @@ fn examples() -> Vec<(&'static str, EngineMessage)> {
             },
         ),
         ("guardBlocks", guard_blocks_example()),
+        (
+            "repoTarget",
+            EngineMessage::RepoTarget {
+                target: RepoTargetDto {
+                    target_id: "t3".to_owned(),
+                    name: "nuevo".to_owned(),
+                    path: "/w/nuevo".to_owned(),
+                    state: TargetState::NotObserved,
+                    mode: WriteMode::CopyOnly,
+                    command: AddCommandDto::Offered {
+                        command: "'/opt/raptor' 'repo' 'add' '--' '/w/nuevo'".to_owned(),
+                    },
+                },
+            },
+        ),
+        (
+            "repoTargetObserved",
+            EngineMessage::RepoTarget {
+                target: RepoTargetDto {
+                    target_id: "t4".to_owned(),
+                    name: "tienda".to_owned(),
+                    path: "/w/tienda".to_owned(),
+                    state: TargetState::Observed {
+                        repo_id: "tienda".to_owned(),
+                    },
+                    mode: WriteMode::OsFactor,
+                    command: AddCommandDto::NotOffered {
+                        reason: AddNotOffered::RaptorUnknown,
+                    },
+                },
+            },
+        ),
+        (
+            "repoTargetNone",
+            EngineMessage::RepoTargetNone {
+                cause: TargetNoneCause::UnknownCandidate,
+            },
+        ),
+        (
+            "repoAddResult",
+            EngineMessage::RepoAddResult {
+                target_id: "t3".to_owned(),
+                result: RepoAddResultDto::Added {
+                    repo_id: "repo-nuevo".to_owned(),
+                    outcome: AddOutcome::New,
+                },
+            },
+        ),
+        (
+            "repoAddResultRejected",
+            EngineMessage::RepoAddResult {
+                target_id: "t3".to_owned(),
+                result: RepoAddResultDto::Rejected {
+                    reason: AddRejection::NotARepo,
+                },
+            },
+        ),
+        (
+            "repoAddResultReadOnly",
+            EngineMessage::RepoAddResult {
+                target_id: "t3".to_owned(),
+                result: RepoAddResultDto::ReadOnly,
+            },
+        ),
         (
             "guardBlocksUnavailable",
             EngineMessage::GuardBlocksUnavailable {

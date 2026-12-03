@@ -208,6 +208,7 @@ fn connects_to_the_fake_daemon() {
             restricted: false,
             activity: true,
             discovery: true,
+            mode: gitraptor_desktop::engine::write_gate::WriteMode::ReadOnly,
         },
         "D3-LINK: `session` must carry the hello of the fake daemon"
     );
@@ -509,6 +510,7 @@ fn no_repos_delivers_the_engine_state_and_the_candidates() {
     assert_eq!(
         candidates,
         [CandidateDto {
+            candidate_id: String::new(),
             name: "alpha".to_owned(),
             path: "/Users/me/code/alpha".to_owned()
         }]

@@ -16,6 +16,10 @@ pub enum CommandError {
     InvalidParams,
     /// `engine_retry` was asked before `engine_watch` started the supervisor.
     NotWatching,
+    /// Signature stub (US-DSK-001 T001).
+    ReadOnly,
+    /// Signature stub (US-DSK-001 T001).
+    PresenceUnavailable,
 }
 
 impl std::fmt::Display for CommandError {
@@ -23,6 +27,8 @@ impl std::fmt::Display for CommandError {
         match self {
             Self::InvalidParams => f.write_str("invalid-params"),
             Self::NotWatching => f.write_str("not-watching"),
+            Self::ReadOnly => f.write_str("read-only"),
+            Self::PresenceUnavailable => f.write_str("presence-unavailable"),
         }
     }
 }
