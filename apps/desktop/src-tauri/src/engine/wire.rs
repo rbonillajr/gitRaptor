@@ -101,7 +101,7 @@ pub enum EngineMessage {
         cause: GuardUnavailableCause,
         protection: Option<ProtectionDto>,
     },
-    /// Signature stub (US-DSK-001 T003).
+    /// The folder the user picked, ready to add.
     RepoTarget {
         target: RepoTargetDto,
     },
@@ -841,7 +841,7 @@ pub enum GraphUnavailableReason {
     Failed,
 }
 
-// ---- US-DSK-001 T003 signature stubs: the shapes of § Tipos y datos compartidos.
+// ---- Adding a repo from the window.
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

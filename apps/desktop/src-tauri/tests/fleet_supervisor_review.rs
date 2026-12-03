@@ -26,7 +26,10 @@ impl Link for RefuseSessions {
 
     fn call(&mut self, method: &str, params: Value) -> Result<Value, LinkError> {
         if method == "sessions.list" {
-            return Err(LinkError::Refused { code: -32602 });
+            return Err(LinkError::Refused {
+                code: -32602,
+                data: None,
+            });
         }
         self.0.call(method, params)
     }

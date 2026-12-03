@@ -208,7 +208,7 @@ fn connects_to_the_fake_daemon() {
             restricted: false,
             activity: true,
             discovery: true,
-            mode: gitraptor_desktop::engine::write_gate::WriteMode::ReadOnly,
+            mode: gitraptor_desktop::engine::write_gate::WriteMode::CopyOnly,
         },
         "D3-LINK: `session` must carry the hello of the fake daemon"
     );
@@ -507,10 +507,18 @@ fn no_repos_delivers_the_engine_state_and_the_candidates() {
         } => Some((candidates.clone(), *replace)),
         _ => None,
     });
+    let id = candidates
+        .first()
+        .map(|c| c.candidate_id.clone())
+        .unwrap_or_default();
+    assert!(
+        id.starts_with('c') && id.len() > 1,
+        "each candidate carries a `c<n>` id: {id:?}"
+    );
     assert_eq!(
         candidates,
         [CandidateDto {
-            candidate_id: String::new(),
+            candidate_id: id,
             name: "alpha".to_owned(),
             path: "/Users/me/code/alpha".to_owned()
         }]

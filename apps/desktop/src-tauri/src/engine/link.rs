@@ -43,6 +43,7 @@ pub trait Link: Send {
     fn submit(&mut self, _method: &str, _params: Value) -> Result<u64, LinkError> {
         Err(LinkError::Refused {
             code: rpc::code::METHOD_NOT_FOUND,
+            data: None,
         })
     }
     /// Forgets a pending id whose answer the caller decoded itself.
@@ -52,7 +53,8 @@ pub trait Link: Send {
     fn reply(&mut self, _id: u64) -> Option<Result<Value, LinkError>> {
         None
     }
-    /// Signature stub (US-DSK-001 T003): the capabilities this connection accepted.
+    /// The capabilities this connection accepted with `connection.accept`. The default is empty,
+    /// which fails closed (no write mode above `CopyOnly`).
     fn accepted(&self) -> &[String] {
         &[]
     }
@@ -70,7 +72,7 @@ pub trait Connector: Send + 'static {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkError {
     /// The daemon answered with an error.
-    Refused { code: i64 },
+    Refused { code: i64, data: Option<Value> },
     /// The connection is gone or no longer speaks the contract.
     Lost,
 }
@@ -170,7 +172,10 @@ impl ClientLink {
             return;
         }
         let result = match (response.error, response.result) {
-            (Some(error), _) => Err(LinkError::Refused { code: error.code }),
+            (Some(error), _) => Err(LinkError::Refused {
+                code: error.code,
+                data: error.data,
+            }),
             (None, Some(value)) => Ok(value),
             (None, None) => Err(LinkError::Lost),
         };
@@ -239,6 +244,10 @@ impl Link for ClientLink {
         self.replies.remove(&id)
     }
 
+    fn accepted(&self) -> &[String] {
+        self.client.accepted_capabilities()
+    }
+
     fn cancel(&mut self, id: u64) {
         // Its own answer is never asked for, so `take` settles and drops it.
         drop(self.client.submit(QUERY_CANCEL, json!({ "request": id })));
@@ -247,7 +256,10 @@ impl Link for ClientLink {
 
 fn link_error(err: ClientError) -> LinkError {
     match err {
-        ClientError::Rpc(err) => LinkError::Refused { code: err.code },
+        ClientError::Rpc(err) => LinkError::Refused {
+            code: err.code,
+            data: err.data,
+        },
         _ => LinkError::Lost,
     }
 }

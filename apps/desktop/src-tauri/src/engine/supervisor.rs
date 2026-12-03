@@ -2,33 +2,34 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use gitraptor_api::actor::Actor;
 use gitraptor_api::clock;
-use gitraptor_api::discovery::CandidatesResult;
+use gitraptor_api::discovery::{CandidateView, CandidatesResult};
 use gitraptor_api::display::{NAME_MAX_CHARS, TEXT_MAX_CHARS, visible};
 use gitraptor_api::event::{self, RESERVED_AUDIT};
 use gitraptor_api::graph::{GRAPH_DEADLINE_MS, GraphLanes, GraphParams};
 use gitraptor_api::guard::{GuardLogParams, GuardLogResult, GuardRepoParams, GuardStatus};
 use gitraptor_api::messages::{
-    ConnectionProfile, HelloResult, McpSnapshot, ResyncNotification, ResyncReason as ApiResync,
-    SessionsListParams, SessionsListResult, Snapshot, UnsubscribeParams, WorktreeStateData,
-    WorktreeStatus, WorktreeView,
+    ConnectionProfile, McpSnapshot, RepoAddOutcome, RepoAddResult, ResyncNotification,
+    ResyncReason as ApiResync, SessionsListParams, SessionsListResult, Snapshot, UnsubscribeParams,
+    WorktreeStateData, WorktreeStatus, WorktreeView,
 };
 use gitraptor_api::methods::{self, CAP_DISCOVERY_EVENTS, CAP_SCOPE_ACTIVITY};
 use gitraptor_api::prediction::{
     ListPredictionParams, PairDetail, PredictionChanged, PredictionPage,
 };
-use gitraptor_api::rpc::Notification;
+use gitraptor_api::rpc::{Notification, code};
 use gitraptor_api::scope::{
-    ConnectionRequester, Scope, ScopeEventNotification, ScopeResyncNotification, ScopeSnapshot,
+    RepoLocateResult, Scope, ScopeEventNotification, ScopeResyncNotification, ScopeSnapshot,
     ScopeSnapshotParams, ScopeSubscribeParams, ScopeSubscribeResult,
 };
 use serde_json::{Value, json};
 
+use super::add_target::{self, AddTarget};
 use super::exception_command;
 use super::ingest;
 use super::launcher;
@@ -40,9 +41,11 @@ use super::prediction::PredictionTracker;
 use super::seq::{SeqTrack, Verdict};
 use super::shell_command;
 use super::wire::{
-    CandidateDto, ConnState, EngineMessage, GraphUnavailableReason, GuardUnavailableCause,
-    IncompatibleAction, IncompatibleWhich, ResyncReason, StoppedReason, stop_command,
+    AddOutcome, AddRejection, CandidateDto, ConnState, EngineMessage, GraphUnavailableReason,
+    GuardUnavailableCause, IncompatibleAction, IncompatibleWhich, RepoAddResultDto, ResyncReason,
+    StoppedReason, TargetNoneCause, TargetState, stop_command,
 };
+use super::write_gate::{self, SharedMode, WriteMode};
 
 /// Where the supervisor delivers its messages.
 pub enum Sink {
@@ -73,7 +76,7 @@ pub enum HubCmd {
         repo_id: String,
     },
     Shutdown,
-    // Signature stubs of US-DSK-001 T002: the supervisor ignores them until T003.
+    /// The folder the native dialog returned, as a string.
     Pick {
         path: String,
     },
@@ -90,7 +93,8 @@ pub enum HubCmd {
 }
 
 impl HubCmd {
-    /// Signature stub (US-DSK-001 T002): exhaustive, no wildcard.
+    /// Whether the order writes. Exhaustive on purpose: a new order does not compile until
+    /// someone decides whether it writes.
     #[must_use]
     pub fn is_write(&self) -> bool {
         match self {
@@ -151,10 +155,20 @@ pub fn spawn(
     own_raptor: Option<PathBuf>,
     sink: Sink,
 ) -> SupervisorHandle {
+    spawn_with_mode(connector, own_raptor, sink, Arc::new(SharedMode::new()))
+}
+
+/// Starts the supervisor thread, which publishes the write mode of each session in `mode`.
+pub fn spawn_with_mode(
+    connector: Box<dyn Connector>,
+    own_raptor: Option<PathBuf>,
+    sink: Sink,
+    mode: Arc<SharedMode>,
+) -> SupervisorHandle {
     let (tx, rx) = mpsc::channel();
     let thread = thread::Builder::new()
         .name("gitraptor-engine".to_owned())
-        .spawn(move || run(connector, own_raptor, sink, rx))
+        .spawn(move || run(connector, own_raptor, sink, mode, rx))
         .ok();
     SupervisorHandle { tx, thread }
 }
@@ -205,7 +219,18 @@ struct Ctx {
     global_roots: Vec<PathBuf>,
     /// Whether the engine of the current connection lists `graph.lanes` in `hello.methods`.
     graph_offered: bool,
+    /// The write mode `EngineHub` reads; `ReadOnly` whenever there is no session.
+    write_mode: Arc<SharedMode>,
+    /// The folder waiting to be added, if any: one at a time, for this session only.
+    target: Option<AddTarget>,
+    /// `(candidateId, raw path)` of the discovered list the webview has, for this session only.
+    discovered_raw: Vec<(String, String)>,
+    /// When the last `repo.add` of this session was asked.
+    last_add_at: Option<Instant>,
 }
+
+/// Least time between two `repo.add` of one session.
+const ADD_MIN_GAP: Duration = Duration::from_secs(5);
 
 /// The open repo's scope on one connection.
 #[derive(Default)]
@@ -337,6 +362,7 @@ impl Ctx {
             EngineMessage::Session { .. } => {
                 self.last_engine_only = None;
                 self.discovered.clear();
+                self.discovered_raw.clear();
                 self.last_session = Some(msg.clone());
             }
             _ => {}
@@ -400,6 +426,54 @@ impl Ctx {
         }
     }
 
+    /// Sends the discovered repos with a fresh `candidateId` each, keeping their raw paths here.
+    fn send_discovered(&mut self, views: &[CandidateView], replace: bool) {
+        if replace {
+            self.discovered_raw.clear();
+        }
+        let mut candidates = Vec::with_capacity(views.len());
+        for view in views {
+            let id = add_target::next_id('c');
+            self.discovered_raw.push((id.clone(), view.path.clone()));
+            candidates.push(ingest::candidate(view, id));
+        }
+        self.send(EngineMessage::Discovered {
+            candidates,
+            replace,
+        });
+    }
+
+    /// The session ended (or never began): nothing of it survives, and no write is admitted
+    /// until the next one sets its own mode.
+    fn end_session(&mut self) {
+        self.write_mode.store(WriteMode::ReadOnly);
+        self.target = None;
+        self.discovered_raw.clear();
+        self.last_add_at = None;
+    }
+
+    /// An order for a session that does not exist: it is answered, never deferred.
+    fn refuse_outside_session(&mut self, cmd: HubCmd) {
+        match cmd {
+            HubCmd::Pick { .. } | HubCmd::PickCandidate { .. } | HubCmd::PickCancelled { .. } => {
+                self.send(EngineMessage::RepoTargetNone {
+                    cause: TargetNoneCause::NoSession,
+                });
+            }
+            HubCmd::RepoAdd { target_id, .. } => {
+                self.send(EngineMessage::RepoAddResult {
+                    target_id,
+                    result: RepoAddResultDto::ReadOnly,
+                });
+            }
+            HubCmd::Watch(_)
+            | HubCmd::Retry { .. }
+            | HubCmd::Open { .. }
+            | HubCmd::GuardBlocks { .. }
+            | HubCmd::Shutdown => {}
+        }
+    }
+
     fn resend_discovered(&mut self) {
         if !self.discovered.is_empty() {
             let candidates = self.discovered.clone();
@@ -427,6 +501,7 @@ fn run(
     mut connector: Box<dyn Connector>,
     own_raptor: Option<PathBuf>,
     sink: Sink,
+    write_mode: Arc<SharedMode>,
     rx: Receiver<HubCmd>,
 ) {
     let mut ctx = Ctx {
@@ -443,6 +518,10 @@ fn run(
         open: None,
         global_roots: Vec::new(),
         graph_offered: false,
+        write_mode,
+        target: None,
+        discovered_raw: Vec::new(),
+        last_add_at: None,
     };
     let mut attempt: u32 = 0;
     // The engine is started only when the app opens and when the user asks (D5).
@@ -457,6 +536,7 @@ fn run(
             Ok(mut link) => session(link.as_mut(), &mut ctx, &rx),
             Err(failure) => End::Failed(failure),
         };
+        ctx.end_session();
         ctx.lost();
         let failure = match ended {
             End::Shutdown => return,
@@ -533,13 +613,13 @@ fn wait(ctx: &mut Ctx, rx: &Receiver<HubCmd>, delay: Duration) -> Wake {
             Ok(HubCmd::Retry { start }) => return Wake::Retry(start),
             Ok(HubCmd::Watch(sink)) => ctx.on_watch(sink),
             Ok(HubCmd::Open { repo_id }) => ctx.open = Some(repo_id),
+            Ok(HubCmd::GuardBlocks { .. }) => {}
             Ok(
-                HubCmd::GuardBlocks { .. }
-                | HubCmd::Pick { .. }
+                cmd @ (HubCmd::Pick { .. }
                 | HubCmd::PickCandidate { .. }
                 | HubCmd::PickCancelled { .. }
-                | HubCmd::RepoAdd { .. },
-            ) => {}
+                | HubCmd::RepoAdd { .. }),
+            ) => ctx.refuse_outside_session(cmd),
             Err(RecvTimeoutError::Timeout) => return Wake::Elapsed,
         }
     }
@@ -551,12 +631,11 @@ fn wait_for_shutdown(ctx: &mut Ctx, rx: &Receiver<HubCmd>) {
             HubCmd::Shutdown => return,
             HubCmd::Watch(sink) => ctx.on_watch(sink),
             HubCmd::Open { repo_id } => ctx.open = Some(repo_id),
-            HubCmd::Retry { .. }
-            | HubCmd::GuardBlocks { .. }
-            | HubCmd::Pick { .. }
+            HubCmd::Retry { .. } | HubCmd::GuardBlocks { .. } => {}
+            cmd @ (HubCmd::Pick { .. }
             | HubCmd::PickCandidate { .. }
             | HubCmd::PickCancelled { .. }
-            | HubCmd::RepoAdd { .. } => {}
+            | HubCmd::RepoAdd { .. }) => ctx.refuse_outside_session(cmd),
         }
     }
 }
@@ -616,18 +695,6 @@ fn resync_reason(reason: ApiResync) -> ResyncReason {
     }
 }
 
-/// Whether the window must not show repos: an agent opened it, or it is not known who did
-/// (D6, fails closed).
-fn is_restricted(hello: &HelloResult) -> bool {
-    hello.profile == ConnectionProfile::Mcp
-        || match &hello.requester {
-            Some(ConnectionRequester::Resolved { actor, .. }) => {
-                matches!(actor, Actor::Agent { .. })
-            }
-            Some(ConnectionRequester::Unverified) | None => true,
-        }
-}
-
 /// One connection: what the daemon says, a snapshot, and the stream until the link drops.
 fn session(link: &mut dyn Link, ctx: &mut Ctx, rx: &Receiver<HubCmd>) -> End {
     let hello = link.hello().clone();
@@ -646,7 +713,9 @@ fn session(link: &mut dyn Link, ctx: &mut Ctx, rx: &Receiver<HubCmd>) -> End {
             missing,
         }));
     }
-    let restricted = is_restricted(&hello);
+    let restricted = write_gate::restricted(&hello);
+    let mode = write_gate::mode_for(&hello, link.accepted());
+    ctx.write_mode.store(mode);
     ctx.graph_offered = hello.methods.iter().any(|m| m == methods::GRAPH_LANES);
     ctx.send(EngineMessage::Session {
         daemon_version: visible(&hello.binary_version, NAME_MAX_CHARS),
@@ -654,7 +723,7 @@ fn session(link: &mut dyn Link, ctx: &mut Ctx, rx: &Receiver<HubCmd>) -> End {
         restricted,
         activity: has(CAP_SCOPE_ACTIVITY.name),
         discovery: has(CAP_DISCOVERY_EVENTS.name),
-        mode: crate::engine::write_gate::WriteMode::ReadOnly, // stub (US-DSK-001 T003)
+        mode,
     });
     ctx.show(ConnState::Syncing);
     let mut track = SeqTrack::default();
@@ -671,10 +740,7 @@ fn session(link: &mut dyn Link, ctx: &mut Ctx, rx: &Receiver<HubCmd>) -> End {
             match link.call(methods::DISCOVERY_CANDIDATES, json!({})) {
                 Ok(value) => {
                     if let Ok(result) = serde_json::from_value::<CandidatesResult>(value) {
-                        ctx.send(EngineMessage::Discovered {
-                            candidates: result.candidates.iter().map(ingest::candidate).collect(),
-                            replace: true,
-                        });
+                        ctx.send_discovered(&result.candidates, true);
                     }
                 }
                 Err(LinkError::Refused { .. }) => {}
@@ -757,6 +823,11 @@ fn stream(
     loop {
         loop {
             match rx.try_recv() {
+                Ok(cmd) if cmd.is_write() => {
+                    if let Some(end) = dispatch_write(link, ctx, cmd) {
+                        return end;
+                    }
+                }
                 Ok(HubCmd::Shutdown) | Err(TryRecvError::Disconnected) => return End::Shutdown,
                 Ok(HubCmd::Retry { start }) => return End::Retry(start),
                 Ok(HubCmd::Watch(sink)) => {
@@ -779,12 +850,24 @@ fn stream(
                         return end;
                     }
                 }
-                Ok(
-                    HubCmd::Pick { .. }
-                    | HubCmd::PickCandidate { .. }
-                    | HubCmd::PickCancelled { .. }
-                    | HubCmd::RepoAdd { .. },
-                ) => {}
+                Ok(HubCmd::Pick { path }) => {
+                    if !restricted && let Some(end) = pick_path(link, ctx, repo, path) {
+                        return end;
+                    }
+                }
+                Ok(HubCmd::PickCandidate { candidate_id }) => {
+                    if !restricted && let Some(end) = pick_candidate(link, ctx, repo, &candidate_id)
+                    {
+                        return end;
+                    }
+                }
+                Ok(HubCmd::PickCancelled { cause }) => {
+                    if !restricted {
+                        ctx.send(EngineMessage::RepoTargetNone { cause });
+                    }
+                }
+                // Never reached: the arm of `is_write` above takes it.
+                Ok(HubCmd::RepoAdd { .. }) => {}
                 Err(TryRecvError::Empty) => break,
             }
         }
@@ -870,7 +953,10 @@ fn list_prediction(
     let size = value.to_string().len();
     serde_json::from_value::<PredictionPage>(value)
         .map(|page| (page, size))
-        .map_err(|_| LinkError::Refused { code: 0 })
+        .map_err(|_| LinkError::Refused {
+            code: 0,
+            data: None,
+        })
 }
 
 /// Remembers `details` and sends them to the window; an empty page is sent only when it closes a
@@ -995,6 +1081,197 @@ fn apply(
     }
 }
 
+/// What `repo.locate` said about a path.
+enum Located {
+    Observed(String),
+    NotObserved,
+    Invalid,
+}
+
+fn locate(link: &mut dyn Link, path: &str) -> Result<Located, LinkError> {
+    match link.call(methods::REPO_LOCATE, json!({ "path": path })) {
+        Ok(value) => serde_json::from_value::<RepoLocateResult>(value)
+            .map(|found| Located::Observed(visible(&found.repo_id, NAME_MAX_CHARS)))
+            .map_err(|_| LinkError::Lost),
+        Err(LinkError::Refused { code, .. }) if code == code::INVALID_PARAMS => {
+            Ok(Located::Invalid)
+        }
+        Err(LinkError::Refused { .. }) => Ok(Located::NotObserved),
+        Err(LinkError::Lost) => Err(LinkError::Lost),
+    }
+}
+
+/// Tells the webview the target, with the mode of this connection and the command to paste.
+fn send_target(link: &dyn Link, ctx: &mut Ctx, repo: &RepoScope, target: &AddTarget) {
+    let watched: Vec<&Path> = ctx
+        .global_roots
+        .iter()
+        .chain(&repo.roots)
+        .map(PathBuf::as_path)
+        .collect();
+    let raptor = shell_command::raptor_path(link.daemon_exe(), ctx.own_raptor.as_deref(), &watched);
+    let command = add_target::command(raptor.as_deref(), &target.raw_path);
+    let mode = write_gate::mode_for(link.hello(), link.accepted());
+    let dto = target.dto(mode, command);
+    ctx.send(EngineMessage::RepoTarget { target: dto });
+}
+
+/// Makes `raw` the target (replacing any earlier one) and tells whether the engine watches it.
+fn pick_path(link: &mut dyn Link, ctx: &mut Ctx, repo: &RepoScope, raw: String) -> Option<End> {
+    let state = if Path::new(&raw).is_absolute() {
+        match locate(link, &raw) {
+            Ok(Located::Observed(repo_id)) => TargetState::Observed { repo_id },
+            Ok(Located::NotObserved) => TargetState::NotObserved,
+            Ok(Located::Invalid) => TargetState::Invalid,
+            Err(_) => return Some(End::Reconnect),
+        }
+    } else {
+        TargetState::Invalid
+    };
+    let target = AddTarget {
+        id: add_target::next_id('t'),
+        raw_path: raw,
+        adding: false,
+        state,
+    };
+    send_target(link, ctx, repo, &target);
+    ctx.target = Some(target);
+    None
+}
+
+/// Resolves a `candidateId` to the raw path the backend kept for it.
+fn pick_candidate(
+    link: &mut dyn Link,
+    ctx: &mut Ctx,
+    repo: &RepoScope,
+    candidate_id: &str,
+) -> Option<End> {
+    let raw = ctx
+        .discovered_raw
+        .iter()
+        .find(|(id, _)| id == candidate_id)
+        .map(|(_, path)| path.clone());
+    match raw {
+        Some(raw) => pick_path(link, ctx, repo, raw),
+        None => {
+            ctx.send(EngineMessage::RepoTargetNone {
+                cause: TargetNoneCause::UnknownCandidate,
+            });
+            None
+        }
+    }
+}
+
+/// A repo became observed (by this window or by a terminal): if the target waits for that, say so.
+fn relocate_target(link: &mut dyn Link, ctx: &mut Ctx, repo: &RepoScope) -> Option<End> {
+    let waiting = ctx
+        .target
+        .as_ref()
+        .filter(|t| t.state == TargetState::NotObserved)?;
+    let raw = waiting.raw_path.clone();
+    match locate(link, &raw) {
+        Ok(Located::Observed(repo_id)) => {
+            let target = ctx.target.as_mut()?;
+            target.state = TargetState::Observed { repo_id };
+            let target = target.clone();
+            send_target(link, ctx, repo, &target);
+            None
+        }
+        Ok(Located::NotObserved | Located::Invalid) => None,
+        Err(_) => Some(End::Reconnect),
+    }
+}
+
+/// Every write order passes here: the mode is worked out again from this connection, so an order
+/// queued with the mode of another one cannot write.
+fn dispatch_write(link: &mut dyn Link, ctx: &mut Ctx, cmd: HubCmd) -> Option<End> {
+    let HubCmd::RepoAdd { target_id, token } = cmd else {
+        return None;
+    };
+    let result = match write_gate::mode_for(link.hello(), link.accepted()) {
+        WriteMode::OsFactor => return write_repo_add(link, ctx, target_id, token),
+        WriteMode::ReadOnly => RepoAddResultDto::ReadOnly,
+        WriteMode::CopyOnly => RepoAddResultDto::PresenceUnavailable,
+    };
+    ctx.send(EngineMessage::RepoAddResult { target_id, result });
+    None
+}
+
+/// The only function that passes a reserved daemon method to the link. The token is spent on entry: it is moved in and dropped.
+fn write_repo_add(
+    link: &mut dyn Link,
+    ctx: &mut Ctx,
+    target_id: String,
+    _token: write_gate::WriteToken,
+) -> Option<End> {
+    let now = Instant::now();
+    let recent = ctx
+        .last_add_at
+        .is_some_and(|last| now.duration_since(last) < ADD_MIN_GAP);
+    let usable = ctx
+        .target
+        .as_mut()
+        .filter(|t| t.id == target_id && !t.adding && !matches!(t.state, TargetState::Invalid));
+    let result = match usable {
+        Some(target) if !recent => {
+            target.adding = true;
+            ctx.last_add_at = Some(now);
+            let path = target.raw_path.clone();
+            match link.call(methods::REPO_ADD, json!({ "path": path })) {
+                Err(LinkError::Lost) => return Some(End::Reconnect),
+                reply => add_result(reply),
+            }
+        }
+        _ => RepoAddResultDto::Expired,
+    };
+    ctx.send(EngineMessage::RepoAddResult { target_id, result });
+    None
+}
+
+/// What the daemon answered to the add, in the words of the window. A refusal is never a success,
+/// and an answer this does not know is a failure, never "needs the terminal".
+fn add_result(reply: Result<Value, LinkError>) -> RepoAddResultDto {
+    match reply {
+        Ok(value) => match serde_json::from_value::<RepoAddResult>(value) {
+            Ok(done) => RepoAddResultDto::Added {
+                repo_id: visible(&done.repo.repo_id, NAME_MAX_CHARS),
+                outcome: match done.outcome {
+                    RepoAddOutcome::New => AddOutcome::New,
+                    RepoAddOutcome::AlreadyObserved => AddOutcome::AlreadyObserved,
+                    RepoAddOutcome::Reactivated => AddOutcome::Reactivated,
+                },
+            },
+            Err(_) => RepoAddResultDto::Failed,
+        },
+        Err(LinkError::Refused { code, data }) => {
+            let reason = data
+                .as_ref()
+                .and_then(|d| d.get("reason"))
+                .and_then(Value::as_str);
+            match code {
+                code::REPO_REJECTED => RepoAddResultDto::Rejected {
+                    reason: match reason {
+                        Some("not-a-repo") => AddRejection::NotARepo,
+                        Some("untrusted") => AddRejection::Untrusted,
+                        _ => AddRejection::Unreadable,
+                    },
+                },
+                code::RESERVED_REFUSED => match reason {
+                    Some("no-controlling-terminal" | "unsupported") => {
+                        RepoAddResultDto::PresenceUnavailable
+                    }
+                    _ => RepoAddResultDto::Refused,
+                },
+                code::INVALID_PARAMS => RepoAddResultDto::Rejected {
+                    reason: AddRejection::NotARepo,
+                },
+                _ => RepoAddResultDto::Failed,
+            }
+        }
+        Err(LinkError::Lost) => RepoAddResultDto::Failed,
+    }
+}
+
 fn apply_global_event(
     link: &mut dyn Link,
     ctx: &mut Ctx,
@@ -1003,8 +1280,23 @@ fn apply_global_event(
 ) -> Option<End> {
     match track.accept(event.scope_seq) {
         Verdict::Apply => {
-            for msg in ingest::global_event(&event.event) {
-                ctx.send(msg);
+            if event.event.kind == event::REPO_DISCOVERED {
+                if let Ok(data) = serde_json::from_value::<
+                    gitraptor_api::discovery::RepoDiscoveredData,
+                >(event.event.data.clone())
+                {
+                    ctx.send_discovered(&data.candidates, false);
+                }
+            } else {
+                for msg in ingest::global_event(&event.event) {
+                    ctx.send(msg);
+                }
+            }
+            if event.event.kind == event::REPO_OBSERVATION
+                && event.event.data.get("observed").and_then(Value::as_bool) == Some(true)
+                && let Some(end) = relocate_target(link, ctx, repo)
+            {
+                return Some(end);
             }
             if is_exception_audit(ctx, &event.event) {
                 return exception_changed(link, ctx, repo);
@@ -1092,7 +1384,7 @@ fn read_guard(link: &mut dyn Link, ctx: &mut Ctx, repo: &mut RepoScope) -> Optio
     let log = match link.call(methods::GUARD_LOG, to_value(&params).ok()?) {
         Ok(value) => serde_json::from_value::<GuardLogResult>(value)
             .map_err(|_| GuardUnavailableCause::LogUnavailable),
-        Err(LinkError::Refused { code }) => Err(match code {
+        Err(LinkError::Refused { code, .. }) => Err(match code {
             gitraptor_api::rpc::code::INTERNAL => GuardUnavailableCause::LogUnavailable,
             gitraptor_api::rpc::code::REPO_REJECTED => GuardUnavailableCause::NotObserved,
             _ => GuardUnavailableCause::Refused,
@@ -1324,10 +1616,10 @@ fn pump_graph(link: &mut dyn Link, ctx: &mut Ctx, repo: &mut RepoScope) -> Optio
                     Err(_) => graph_unavailable(ctx, &repo_id, GraphUnavailableReason::Failed),
                 }
             }
-            Err(LinkError::Refused { code }) if code == methods::QUERY_BUSY.code => {
+            Err(LinkError::Refused { code, .. }) if code == methods::QUERY_BUSY.code => {
                 graph.stale = true;
             }
-            Err(LinkError::Refused { code }) if code == methods::QUERY_CANCELLED.code => {}
+            Err(LinkError::Refused { code, .. }) if code == methods::QUERY_CANCELLED.code => {}
             Err(LinkError::Refused { .. }) => {
                 graph_unavailable(ctx, &repo_id, GraphUnavailableReason::Failed);
             }
