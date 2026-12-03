@@ -23,6 +23,7 @@ use gitraptor_api::methods::{
     OPERATION_SNAPSHOT_TIME_LIMIT,
 };
 use gitraptor_api::rpc::{Id, Request, ScopeRefusal, ScopeRefusedData, ServerMessage, code};
+use gitraptor_api::timemachine::McpOperationRunResult;
 use gitraptor_core::client::{Client, ClientError, ClientOptions, ensure_daemon};
 use gitraptor_core::profile::ProfileDirs;
 use serde::de::DeserializeOwned;
@@ -174,15 +175,46 @@ impl Engine {
     }
 
     /// `operation.prepare` and `operation.run` of a protected operation with `args`, in the same
-    /// connection and under the same lock as [`Engine::snapshot`]. Signature stub
-    /// (DS-US-MCP-019 T006).
-    #[allow(dead_code)]
+    /// connection and under the same lock as [`Engine::snapshot`]. A connection that breaks
+    /// before `run` is sent opens again and repeats `prepare` only; `run` is never sent twice,
+    /// and `outcome-unknown` is only for a transport that fails once it is sent. The plan's
+    /// warnings are accepted as they come: the decision that counts is the one in `run`.
     pub fn prepare_and_run(
         &self,
-        _op: OperationId,
-        _args: serde_json::Map<String, Value>,
+        op: OperationId,
+        args: serde_json::Map<String, Value>,
     ) -> Result<gitraptor_api::timemachine::OperationRunResult, ToolRefusal> {
-        Err(McpToolError::Internal.into())
+        let started = Instant::now();
+        let mut slot = match self.client.try_lock() {
+            Ok(slot) => slot,
+            Err(TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(TryLockError::WouldBlock) => return Err(self.late().into()),
+        };
+        let _writing = Writing::start(&self.writing);
+        self.run_sent.store(false, Ordering::Relaxed);
+        let reused = slot.is_some();
+        let plan = match call_prepare(&mut slot, op, args.clone()) {
+            Err(ClientError::Io(_) | ClientError::Protocol(_)) if reused => {
+                call_prepare(&mut slot, op, args)
+            }
+            other => other,
+        };
+        self.connected.store(slot.is_some(), Ordering::Relaxed);
+        let plan = plan.map_err(|err| commit_refusal(&err))?;
+        let Some(client) = slot.as_mut() else {
+            return Err(McpToolError::Internal.into());
+        };
+        self.run_sent.store(true, Ordering::Relaxed);
+        let budget = MCP_WRITE_TIME_LIMIT.saturating_sub(started.elapsed());
+        let result = call_run::<McpOperationRunResult>(client, plan.plan_id, plan.warnings, budget);
+        if matches!(result, Err(ClientError::Io(_) | ClientError::Protocol(_))) {
+            *slot = None;
+        }
+        self.connected.store(slot.is_some(), Ordering::Relaxed);
+        result.map(full_run).map_err(|err| match err {
+            ClientError::Io(_) | ClientError::Protocol(_) => McpToolError::OutcomeUnknown.into(),
+            other => commit_refusal(&other),
+        })
     }
 
     /// `safe_commit`: the session's worktree from `mcp.status`, then `operation.prepare` and
@@ -519,6 +551,28 @@ fn denied(denial: Option<&Value>) -> ToolRefusal {
 
 /// The tool refusal for a plan the daemon rejected: the write table every write tool shares.
 /// `path` is the path the daemon refused, when it names one.
+/// The run result an `mcp` connection receives, in the shape the tools read: only what it
+/// carries is kept; the requester is the actor alone, as the daemon gave it.
+fn full_run(run: McpOperationRunResult) -> gitraptor_api::timemachine::OperationRunResult {
+    gitraptor_api::timemachine::OperationRunResult {
+        operation_id: run.operation_id,
+        prior_snapshot_id: run.prior_snapshot_id,
+        fast_path: false,
+        requester: gitraptor_api::timemachine::RequesterView {
+            actor: run.actor,
+            channel: gitraptor_api::timemachine::RequestChannel::Mcp,
+            via: gitraptor_api::timemachine::ResolvedVia::None,
+            confirmable: false,
+        },
+        changed_refs: run.changed_refs,
+        outcome: run.outcome,
+        layer: gitraptor_api::catalog::Layer::Mcp,
+        git_output: None,
+        commit: run.commit,
+        created: run.created,
+    }
+}
+
 fn rejected_refusal(reason: Option<RejectReason>, path: Option<&str>) -> ToolRefusal {
     let with = |code, params| ToolRefusal {
         code,
@@ -559,6 +613,14 @@ fn rejected_refusal(reason: Option<RejectReason>, path: Option<&str>) -> ToolRef
             json!({"retry_after_s": MCP_WRITE_RETRY_AFTER_S}),
         ),
         Some(RejectReason::SharedWorktreeNeedsPaths) => McpToolError::OtherSessionPresent.into(),
+        Some(RejectReason::BranchExists) => McpToolError::BranchExists.into(),
+        Some(RejectReason::NewPathExists) => McpToolError::PathExists.into(),
+        Some(RejectReason::NewPathRefused) => McpToolError::InvalidLocation.into(),
+        Some(RejectReason::BaseUnconfirmed) => McpToolError::BaseUnconfirmed.into(),
+        Some(RejectReason::BaseMissing) => McpToolError::BaseMissing.into(),
+        Some(RejectReason::InvalidBranch) => McpToolError::InvalidBranch.into(),
+        Some(RejectReason::NoFreeSpace) => McpToolError::NoFreeSpace.into(),
+        Some(RejectReason::RepoWorktreeLimit) => McpToolError::RepoWorktreeLimit.into(),
         Some(
             reason @ (RejectReason::PathNotFound
             | RejectReason::PathInvalid
