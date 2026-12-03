@@ -169,6 +169,13 @@ fn declared_patterns(declared: &Value, schema: &Value) -> bool {
         .any(|n| n.get("x-gitraptor-patterns").and_then(Value::as_bool) == Some(true))
 }
 
+/// Whether `key` (`x-gitraptor-…`) is set on the declared node or its definition.
+fn declared_flag(declared: &Value, schema: &Value, key: &str) -> bool {
+    [declared, schema]
+        .iter()
+        .any(|n| n.get(key).and_then(Value::as_bool) == Some(true))
+}
+
 fn levels(schema: &Value) -> Option<Vec<&str>> {
     schema
         .get("x-gitraptor-levels")
@@ -330,6 +337,19 @@ impl Walk {
                 *items = kept;
                 Keep::Yes
             }
+            ("string", Value::String(s))
+                if declared_flag(declared, schema, "x-gitraptor-path-template") =>
+            {
+                // A value that does not serve does not invalidate the level: the key is dropped
+                // with a diagnostic and the default rules (ADR-GRP-007, "Valor que no sirve").
+                // The diagnostic names the key, never the value.
+                if gitraptor_api::worktree_template::PathTemplate::parse(s).is_ok() {
+                    Keep::Yes
+                } else {
+                    self.note(Code::WrongType, path);
+                    Keep::Drop
+                }
+            }
             ("string", Value::String(s)) => {
                 let Some(allowed) = schema.get("enum").and_then(Value::as_array) else {
                     return Keep::Yes;
@@ -373,6 +393,11 @@ impl Walk {
                 if bound("minimum").is_some_and(|min| n < min)
                     || bound("maximum").is_some_and(|max| n > max)
                 {
+                    // Some keys drop only themselves and let the default rule.
+                    if declared_flag(declared, schema, "x-gitraptor-drop-out-of-range") {
+                        self.note(Code::OutOfRange, path);
+                        return Keep::Drop;
+                    }
                     return self.fail(Code::OutOfRange, path);
                 }
                 Keep::Yes

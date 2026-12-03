@@ -9,8 +9,8 @@ pub mod strict;
 pub use diagnostic::{Code, Diagnostic, Limit, Location, SourceKind};
 pub use document::{Parsed, SourceStatus, parse_document};
 pub use model::{
-    Engine, Level, Observation, Operation, Permissions, Policies, PowerSaving, Settings,
-    TimeMachine, WatchBackend, Watcher,
+    Cockpit, DEFAULT_AGENT_REPO_LIMIT, Engine, Level, Observation, Operation, Permissions,
+    Policies, PowerSaving, Settings, TimeMachine, WatchBackend, Watcher, Worktree,
 };
 
 #[cfg(test)]
