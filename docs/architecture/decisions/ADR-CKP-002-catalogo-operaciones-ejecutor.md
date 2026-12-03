@@ -5,7 +5,7 @@ type: adr
 status: accepted
 accepted: 2026-10-04
 created: 2026-10-04
-updated: 2026-11-08
+updated: 2026-12-03
 date: 2026-10-04
 domain: GRP
 feature: cockpit
@@ -392,7 +392,7 @@ Repos y perfiles temporales; nunca este repo.
 - **Capa**: la fija el daemon. Para los tests in-process existe un override (`test_layer_override`) que nunca se aplica a un descendiente del ejecutor y que vale `None` en producción.
 - **Guardrails**: va detrás de un trait hasta TS-CKP-003. Mientras tanto, la vista previa es `not-evaluated` y toda operación gobernada se rechaza al ejecutar (cerrado ante fallos).
 - **Integración con US-TMC-001** (rebase del 2026-10-05): el enganche `OperationCatalog` del backend del daemon es la parte propia de cada operación (`plan_op`, `step`). El ejecutor construye la petición protegida con `ProtectedRequest::for_step`, que valida el ámbito que declara el paso. Detalle en DS-TS-CKP-002, D12.
-- **Ruta nueva (H-02)**: la valida `executor::check_new_worktree_path`, que llaman US-CKP-018 y US-MCP-019 al preparar y otra vez bajo el cerrojo. Si no pasa: `new-path-refused`.
+- **Ruta nueva (H-02)**: la valida `executor::check_new_worktree_path`, que llaman US-CKP-018 y US-MCP-019 al preparar y otra vez bajo el cerrojo. Si no pasa: `new-path-refused`, o `new-path-exists` si ya hay algo en la ruta (Enmienda (2026-12-03, US-MCP-019)).
 - **Eventos**: `operation.queued`, con la posición; `operation.started`, con el `operation_id` que usa Cancelar; y `operation.finished`, con el desenlace. Ninguno llega a `raptor-mcp`.
 
 ## Revisión de seguridad (2026-10-04)
@@ -602,3 +602,25 @@ TS-GRP-009 no añade operaciones: fija la clase de cliente `desktop` y el perfil
 - **Mensaje del merge al continuar**: si el formato de commit del repo rechaza el `MERGE_MSG` de Git, el humano no puede continuar sin editar el mensaje, y el ejecutor no tiene editor. La Dev Spec de US-DSK-014 decide si el mensaje viaja en el plan, como en `commit` (`-F -`), o si basta la denegación con su motivo.
 - **US-DSK-013** no tiene Requisitos Técnicos; esta enmienda supone que no necesita operaciones nuevas.
 - **Linux y Windows**: **Pendiente: etapa de validación multiplataforma**, como el resto del ejecutor.
+
+## Enmienda (2026-12-03, US-MCP-019)
+
+Origen: [DS-US-MCP-019](../../requirements/features/mcp/dev-specs/US-MCP-019-dev-spec.md) D1, D2, D3, D5, D6 y D12 (enmiendas E5 y E6), D21, y dos ajustes que el coordinador aprobó el 2026-12-03, después de firmar la DS. **Decisión del orquestador (2026-10-21, 2026-11-21 y 2026-12-02), validada por Arquitecto** (D2, también por PO). Precisa § 1, § 5, § 6, § 12 e "Implementación (TS-CKP-002)". El `status` sigue en `accepted`.
+
+**§ 1, ruta nueva de `create-worktree`**:
+
+- **Marcadores de `cockpit.worktreePathTemplate`** (D2): lista cerrada `~/` (solo al principio: el home del usuario del daemon), `<padre>`, `<repo>` y `<rama>` (saneada). Ni variables, ni `~usuario`, ni comodines, ni `..`. El resultado es absoluto, sin UNC, con componentes de 1 a 255 bytes, sin nombres de dispositivo de Windows en ninguna plataforma y de 1.024 bytes como mucho (D7). Por defecto, `<padre>/<repo>-<rama>`. La clave y su diagnóstico están en ADR-GRP-007, Enmienda (2026-12-03, US-MCP-019).
+- **Repo alcanzado por un enlace simbólico** (ajuste del coordinador, 2026-12-03): el daemon solo ve la ruta canónica del repo, así que `<padre>` y `<repo>` salen de ella y el worktree se crea junto a la ruta canónica. "Ningún componente es un enlace simbólico" se aplica a la ruta que produce la plantilla: una plantilla cuyo padre cruza un enlace se rechaza con `new-path-refused`.
+
+**§ 5, ruta nueva frente a procesos externos** (D6): la ruta se comprueba tres veces: al preparar, al rehacer el plan bajo el cerrojo y en el paso, justo antes de `git`. En el paso, un `create_dir` no recursivo crea la carpeta antes de `git worktree add`, y después se verifica por `(dev, inode)` que es la misma carpeta y que tiene `.git`. Un fallo nunca borra contenido: solo se quita la carpeta vacía que creó el paso. Así un enlace colocado entre la comprobación y `git` no hace escribir a Git fuera de la ruta. Bajo el cerrojo, un rechazo del plan rehecho llega como `state-changed` (§ 2).
+
+**§ 6, argv de `create-worktree`** (ajuste del coordinador, 2026-12-03): `UserOp::WorktreeAdd` lleva antes de `worktree` los pares `-c` fijos de endurecimiento del módulo de invocación y el `--git-dir`/`--work-tree` del repo; ninguno lleva la rama. Desde `worktree add` no hay `-c` ni flags de forzado: `worktree add -b <rama> <ruta canónica> <oid de la base>`.
+
+**§ 12, uso desde el Servidor MCP**:
+
+- **Quién construye la ruta** (D1): US-MCP-019 sirve `create-worktree` en producción sin ruta (plantilla, sitio y resultado `created`) y publica la herramienta `create_worktree`. La ruta explícita es de US-CKP-018.
+- **Sitio del brazo** (D3): `WorktreeSite`, montado una vez en `serve_channel` como `gate.attach` y leído fresco en cada llamada: base confirmada del almacén, plantilla efectiva y raíces protegidas leídas con `gix`. El brazo no lee de `RepoFacts` lo que no es del worktree.
+- **Argumentos por capa** (D12, E6): `CreateWorktreeArgs` tiene `path`, `reuse_branch` y `seed_copy` (los dos últimos `bool`, `false` por defecto); `McpCreateWorktreeArgs` solo tiene `branch`. Tres cercas, en este orden: (1) la herramienta `create_worktree` responde `-32602 invalid-params` sin llamar al daemon; (2) en el canal, `cockpit_only_args` en `Executor::prepare`, después de `admit` y antes de `parse`, rechaza con `not-available-for-layer` cualquiera de las tres claves **presente**, con cualquier valor, si la capa no es `cockpit` o la conexión tiene perfil `mcp`; (3) con perfil `mcp`, `parse` usa el esquema estrecho `McpCreateWorktreeArgs` (`deny_unknown_fields`). Con capa `cockpit` fuera del perfil `mcp`, `path`, `reuse_branch` o `seed_copy` en `true` responden `-32004` con el dueño (US-CKP-018) hasta DS-US-WTL-001 T007. Sustituye el punto "en `Executor::plan` antes de `plan_op`" de la Enmienda (2026-10-28, US-CKP-018).
+- **Comprobaciones solo de agentes** (D21): con capa `mcp` o perfil `mcp`, `Executor::plan` llama a `OperationCatalog::agent_admission` antes de `plan_op`: rama de agente (`[A-Za-z0-9._/-]` y fuera de `gitraptor/`, D17 y D20), suelo de espacio libre y techo por repo (D18; límites en ADR-MCP-001 § 6). Un llamante con perfil `mcp` sin atribuir recibe `unattributed-without-cockpit` y no se crea nada. La firma de `plan_op` no cambia.
+
+**Implementación (TS-CKP-002), "Ruta nueva (H-02)"** (D5, D11, D17, D18): `create-worktree` añade a `-32014` motivos aditivos, sin `data` más allá de `reason`: `branch-exists` (la misma rama, una variante de mayúsculas ASCII o un conflicto de carpeta, D4), `new-path-exists`, `base-unconfirmed`, `base-missing` (base confirmada sin `refs/heads/<base>` local; nunca se parte de la remota), `invalid-branch`, `no-free-space` y `repo-worktree-limit`. `new-path-refused` queda para la ubicación que no sirve (enlace, padre no privado, dentro de una raíz protegida, repo bare). Detalle del cable en [api-contract-ipc.md](../design/api-contract-ipc.md).
