@@ -18,6 +18,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         engine_watch::engine_watch,
         engine_retry::engine_retry,
         fleet_open::fleet_open,
-        guard_blocks::guard_blocks
+        guard_blocks::guard_blocks,
+        repo_pick::repo_pick,
+        write::repo_add::repo_add
     ]
 }
