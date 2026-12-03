@@ -2,6 +2,9 @@
 //! that travel on the wire, the cockpit-only arguments, the view, the branch rule for an agent,
 //! the path template and the `created` field of the run result.
 
+// The path-template tests are Unix-only until G1: their helpers and imports go unused elsewhere.
+#![cfg_attr(not(unix), allow(unused_imports, dead_code))]
+
 use std::path::{Path, PathBuf};
 
 use gitraptor_api::capability;
@@ -262,6 +265,10 @@ fn input<'a>(home: Option<&'a Path>, branch: &'a str) -> TemplateInput<'a> {
     }
 }
 
+// Unix-style absolute fixtures: on Windows a path without a drive is not absolute. Portable
+// fixtures wait for the cross-platform stage (G1, with I-04 of the security review); until then
+// create-worktree is refused outside Unix. Gated with the coordinator's approval (2026-12-03).
+#[cfg(unix)]
 #[test]
 fn a_template_expands_its_closed_markers() {
     let home = Path::new("/home/u");
@@ -292,6 +299,10 @@ fn a_template_expands_its_closed_markers() {
     );
 }
 
+// Unix-style absolute fixtures: on Windows a path without a drive is not absolute. Portable
+// fixtures wait for the cross-platform stage (G1, with I-04 of the security review); until then
+// create-worktree is refused outside Unix. Gated with the coordinator's approval (2026-12-03).
+#[cfg(unix)]
 #[test]
 fn a_template_never_expands_more_than_its_markers() {
     let home = Path::new("/home/u");
