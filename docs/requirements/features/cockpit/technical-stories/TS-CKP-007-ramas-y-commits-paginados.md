@@ -2,13 +2,13 @@
 id: TS-CKP-007
 title: "Consulta de todas las ramas del repo y de los commits de cualquier rama, paginada y filtrable"
 type: ts
-status: ready
+status: implemented
 feature: cockpit
 domain: GRP
 priority: high
 complexity: medium
 created: 2026-11-08
-updated: 2026-12-02
+updated: 2026-12-03
 blocked_by: [US-CKP-012, US-CKP-022]
 related:
   adrs: [ADR-GRP-009, ADR-GRP-005, ADR-GRP-011, ADR-GRP-013, ADR-GRP-016, ADR-GRP-017, ADR-MCP-001, ADR-CKP-003]
@@ -70,3 +70,5 @@ tags: [cockpit, desktop, dep-dsk-3, consulta-bajo-demanda, ramas, historial, bus
 
 - Con la app en un repo de demo con varias ramas sin agente, recorrer el historial de una de ellas y buscar por mensaje y por autor; comparar con `git log --oneline`.
 - Linux y Windows: **Pendiente: etapa de validación multiplataforma**.
+
+Implementado en: PR #__PR__. `refs.list` y `log.page` servidos por el motor (solo gitoxide, no ofrecidos al perfil mcp). La corrida de `/implement` no se certificó (modo rápido, bug P3 de nassa-core): los tests del contrato y el banco en release (repo H de 100K commits) se midieron a mano; la suite completa la corre el CI. Linux y Windows: pendiente de la etapa de validación multiplataforma.
