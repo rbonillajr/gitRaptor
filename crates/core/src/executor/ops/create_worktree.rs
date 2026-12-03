@@ -400,6 +400,7 @@ impl ProtectedStep for CreateWorktreeStep {
         self.log(ctx, "created");
         Ok(StepOutput {
             changed_refs: vec![format!("refs/heads/{}", self.branch)],
+            created_worktree: Some(self.path.clone()),
             ..StepOutput::default()
         })
     }

@@ -4491,6 +4491,24 @@ impl Connection<'_> {
                     .map_err(|_| ErrorObject::new(code::INTERNAL, "serialization"));
             }
         };
+        let created = done
+            .outcome
+            .output
+            .created_worktree
+            .as_ref()
+            .zip(done.outcome.output.changed_refs.first())
+            .filter(|_| self.has(methods::CAP_OPERATION_CREATE_WORKTREE.name))
+            .map(
+                |(path, branch)| gitraptor_api::timemachine::CreatedWorktree {
+                    path: Untrusted::new(path.to_string_lossy().into_owned()),
+                    branch: gitraptor_api::UntrustedName::new(
+                        branch
+                            .strip_prefix("refs/heads/")
+                            .unwrap_or(branch)
+                            .to_owned(),
+                    ),
+                },
+            );
         let result = OperationRunResult {
             operation_id: done.outcome.operation_id,
             prior_snapshot_id: done.outcome.prior.snapshot_id,
@@ -4513,7 +4531,7 @@ impl Connection<'_> {
                 .new_commit
                 .filter(|_| self.has(methods::CAP_OPERATION_COMMIT.name))
                 .map(commit_done),
-            created: None,
+            created,
         };
         let value = if self.is_mcp() {
             serde_json::to_value(result.for_mcp())
