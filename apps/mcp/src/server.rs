@@ -29,6 +29,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
 use crate::conflicts::{self, CONFLICTS_TOOL};
+use crate::create_worktree::{self, CREATE_WORKTREE_TOOL};
 use crate::engine::Engine;
 use crate::messages::{self, Lang, ToolRefusal};
 use crate::safe_commit::{self, SAFE_COMMIT_TOOL};
@@ -56,6 +57,7 @@ pub const STATUS_TOOL: &str = "status";
 pub(crate) const WRITE_TOOLS: &[(&str, OperationId)] = &[
     (SNAPSHOT_TOOL, OperationId::Snapshot),
     (SAFE_COMMIT_TOOL, OperationId::Commit),
+    (CREATE_WORKTREE_TOOL, OperationId::CreateWorktree),
 ];
 
 /// The tools that only read, besides `status`, in the order `tools/list` publishes them after
@@ -69,6 +71,7 @@ fn tools() -> Vec<Tool> {
         match *name {
             SAFE_COMMIT_TOOL => tools.push(safe_commit::tool()),
             SNAPSHOT_TOOL => tools.push(snapshot::tool()),
+            CREATE_WORKTREE_TOOL => tools.push(create_worktree::tool()),
             // A name without its definition announces nothing rather than a tool that cannot
             // be called; `every_tool_is_read_only_or_a_catalog_operation` catches it.
             _ => {}
@@ -267,6 +270,37 @@ impl ServerHandler for Raptor {
                             peer: context.peer.clone(),
                         });
                 let outcome = safe_commit::call(&self.engine, call, progress).await;
+                Ok(respond(outcome, self.lang).into())
+            }
+            CREATE_WORKTREE_TOOL => {
+                let branch = create_worktree::branch_argument(request.arguments.as_ref())
+                    .map_err(malformed)?
+                    .to_owned();
+                // A branch the daemon would refuse never reaches it, not even for the status.
+                if let Err(refused) = create_worktree::check_branch(&branch) {
+                    return Ok(respond(Err(refused), self.lang).into());
+                }
+                // The session's worktree is named in the answer as data: read it first.
+                let engine = Arc::clone(&self.engine);
+                let status = within(MCP_READ_TIME_LIMIT, move || engine.status(None))
+                    .await
+                    .map_err(|code| match code {
+                        McpToolError::TimeLimit => self.engine.late(),
+                        other => other,
+                    })
+                    .map_err(ToolRefusal::from);
+                let outcome = match status {
+                    Ok(status) => {
+                        create_worktree::call(
+                            &self.engine,
+                            &branch,
+                            status.worktree.raw(),
+                            self.lang,
+                        )
+                        .await
+                    }
+                    Err(refused) => Err(refused),
+                };
                 Ok(respond(outcome, self.lang).into())
             }
             _ => Err(ErrorData::invalid_params("unknown-tool", None)),
