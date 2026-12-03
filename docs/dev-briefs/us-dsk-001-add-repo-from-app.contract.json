@@ -1,0 +1,119 @@
+{
+  "source": {
+    "kind": "devspec",
+    "ref": "docs/requirements/features/desktop/dev-specs/US-DSK-001-anadir-repo-sin-terminal.md"
+  },
+  "goal": {
+    "intent": "Quien abre la app de escritorio sin repos elige la carpeta de su proyecto con el selector nativo, o un repo ya descubierto, y la app lo deja observado sin terminal cuando hay factor del SO, o le enseña el comando copiable y detecta el repo cuando la terminal lo añade (modo copy-only, el único real hasta DEP-DSK-1)",
+    "endState": "El backend de la app tiene la puerta de escritura (write_gate: modos read-only, copy-only, os-factor, falla cerrado, WriteToken, recálculo en el despacho del supervisor), los comandos IPC repo_pick y repo_add en la lista cerrada de siete, el destino de un solo uso en el supervisor (repo.locate, comando copiable con --, repo.add solo con factor, detección del repo añadido por la terminal), el contrato de cable EngineMessage ampliado y Client::accepted_capabilities en gitraptor-api; el webview (T004/T005: tipos, caché, AddRepoFlow en en/es con axe) se construye y prueba con vitest fuera de la certificación",
+    "nonGoals": [
+      "T006: factor del SO con código de correlación y sus desenlaces (bloqueado por G1/DEP-DSK-1); repo.add con factor solo se prueba contra el daemon falso",
+      "proteger el repo (US-DSK-002), presencia de sesión y deshacer (US-DSK-006), repo.probe, repo.retire, arrastrar y soltar, raíces de descubrimiento",
+      "Windows y Linux (validación multiplataforma posterior)",
+      "T007 (verificación manual en macOS) se anota en el PR, no se certifica",
+      "T004/T005 (React, vitest y axe) quedan fuera de la certificación: vitest no escribe el informe JUnit por ruta; sus pruebas las escriben web-expert y las corre el job desktop del CI y la verificación local",
+      "La forma del cable (engine_wire.rs y la fixture dorada) queda como prueba de regresión sin firmar: con los stubs de firma compila y pasa antes de implementar, así que no puede ser un criterio rojo; W3 certifica el comportamiento que la llena. La precondición apps/desktop/dist la cubre tools/test/desktop-suite.mjs con un marcador en un árbol limpio"
+    ]
+  },
+  "suite": {
+    "command": "node tools/test/desktop-suite.mjs"
+  },
+  "layers": {
+    "runtime": {
+      "commands": [
+        {
+          "id": "suite",
+          "cmd": "node tools/test/desktop-suite.mjs"
+        }
+      ],
+      "report": "target/nextest/ci/junit-paths.xml"
+    }
+  },
+  "criteria": [
+    {
+      "id": "W1",
+      "statement": "Cuando la puerta de escritura decide el modo con el hello de la conexión, perfil mcp, actor agente o solicitante sin verificar dan ReadOnly (la regla de restricted movida sin cambiarla); OsFactor exige presence.os-factor entre las capacidades aceptadas Y connection.desktop en hello.methods (anunciada sin aceptar, o aceptada sin la clase desktop, dan CopyOnly); admit da Err(ReadOnly) en ReadOnly, Err(PresenceUnavailable) en CopyOnly y un WriteToken solo en OsFactor; admit_read solo rechaza en ReadOnly; un valor desconocido en el modo compartido se lee ReadOnly y arranca en ReadOnly; todo rechazo deja, en el sumidero que captura write_gate::capture_refusals, una línea desktop_write_refused con command y code y sin rutas ni ids; WRITE_COMMANDS es exactamente repo_add",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-desktop --test write_gate",
+      "layer": "runtime",
+      "tests": [
+        "apps/desktop/src-tauri/tests/write_gate.rs"
+      ]
+    },
+    {
+      "id": "W2",
+      "statement": "Cuando se invocan los comandos IPC, commands.json y la capability main son exactamente los siete (app_info, engine_watch, engine_retry, fleet_open, guard_blocks, repo_pick, repo_add) sin ningún permiso dialog:* ni core:event:*; repo_pick y repo_add rechazan campos desconocidos y ids vacíos, de más de 128 bytes o con caracteres de control; un repo_add sin sesión responde read-only (nunca not-watching); los comandos de commands/write/ son exactamente WRITE_COMMANDS; el backend llama solo los métodos del daemon de DAEMON_METHODS y el reservado repo.add solo desde write_repo_add; el backend nunca escucha eventos del webview; y tauri_surface sigue en verde",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-desktop --test commands --test tauri_surface",
+      "layer": "runtime",
+      "tests": [
+        "apps/desktop/src-tauri/tests/commands.rs",
+        "apps/desktop/src-tauri/tests/tauri_surface.rs"
+      ]
+    },
+    {
+      "id": "W3",
+      "statement": "Cuando el supervisor atiende repo_pick y repo_add contra el daemon falso: una carpeta elegida o un candidateId resuelve a un destino con su estado de repo.locate (observado, también una subcarpeta de un repo observado, no observado o inválido para una ruta no absoluta) y su comando copiable con -- antes de la ruta; la ruta cruda nunca llega al webview y un nombre hostil no recibe comando; sin presence.os-factor repo.add nunca llega al daemon; con ella el destino se consume una vez, un segundo repo_add del mismo destino o dentro de 5 s es expired, y not-a-repo, untrusted, unreadable, no-controlling-terminal, agent-ancestry y un código desconocido se mapean a rejected, presence-unavailable, refused y failed sin convertir nunca un rechazo en éxito; una sesión restringida descarta elecciones y altas; los ids no se reutilizan entre sesiones; una reconexión vuelve el modo a ReadOnly antes de la siguiente sesión y suelta el destino; fuera de una sesión nada se aplaza; y un repo añadido por la terminal (repo.observation) pasa el destino a observado; las ramas con presence.os-factor se alcanzan en las pruebas con un Link de prueba que delega en el real y sobrescribe accepted(), porque la capacidad aún no está registrada en gitraptor-api (PC-2)",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-desktop --test repo_add",
+      "layer": "runtime",
+      "tests": [
+        "apps/desktop/src-tauri/tests/repo_add.rs",
+        "apps/desktop/src-tauri/tests/support/fake_daemon.rs"
+      ]
+    },
+    {
+      "id": "W5",
+      "statement": "Cuando el cliente de gitraptor-api hace connection.accept, Client::accepted_capabilities devuelve las capacidades que el daemon aceptó, y vacío si no hubo connection.accept",
+      "priority": "must",
+      "verify": "cargo test -p gitraptor-api --test client_accepted_capabilities",
+      "layer": "runtime",
+      "tests": [
+        "crates/api/tests/client_accepted_capabilities.rs"
+      ]
+    }
+  ],
+  "constraints": {
+    "deny_paths": [
+      "docs/ARTIFACTS.md",
+      "crates/core/**",
+      "crates/api/src/rpc.rs",
+      "crates/api/src/messages.rs",
+      "crates/api/src/methods/**",
+      "apps/cli/**",
+      "apps/mcp/**"
+    ],
+    "allow_dependency_changes": true
+  },
+  "budget": {
+    "maxRounds": 3,
+    "verifyTimeoutMs": 900000,
+    "suiteTimeoutMs": 2700000
+  },
+  "hops": {
+    "design": {
+      "agent": "main-loop",
+      "model": "sonnet"
+    },
+    "critic": {
+      "agent": "nassa-dev-core:plan-critic",
+      "model": "opus"
+    },
+    "tester": {
+      "agent": "nassa-dev-core:criterion-tester",
+      "model": "sonnet"
+    },
+    "build": {
+      "agent": "nassa-dev-rust:rust-expert",
+      "model": "sonnet"
+    },
+    "review": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "opus"
+    },
+    "conformance": {
+      "agent": "nassa-dev-rust:rust-code-reviewer",
+      "model": "sonnet"
+    }
+  }
+}
