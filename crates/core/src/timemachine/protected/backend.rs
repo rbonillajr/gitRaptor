@@ -46,9 +46,9 @@ pub trait OperationCatalog: Send + Sync {
     fn armed(&self) -> &[OperationId] {
         &[]
     }
-    /// The checks only an agent gets (D21): the free-space floor, the repo ceiling and the branch
+    /// The checks only an agent gets: the free-space floor, the repo ceiling and the branch
     /// rules. Called by `Executor::plan` before `plan_op` when the layer is `mcp` or the caller
-    /// has the `mcp` profile. Signature stub: admits everything.
+    /// has the `mcp` profile. The default admits everything.
     fn agent_admission(
         &self,
         operation: OperationId,
@@ -58,8 +58,7 @@ pub trait OperationCatalog: Send + Sync {
         let _ = (operation, args, repo);
         Ok(())
     }
-    /// Mounts the site of `create-worktree` (DS-US-MCP-019 D3). A catalog without that arm
-    /// ignores it. Signature stub (T003).
+    /// Mounts the site of `create-worktree`. A catalog without that arm ignores it.
     fn attach_site(
         &self,
         site: Arc<dyn crate::executor::ops::create_worktree::site::WorktreeSite>,
@@ -171,6 +170,11 @@ impl TmRepos {
     /// Drops every repo (orderly stop).
     pub fn clear(&self) {
         self.lock().clear();
+    }
+
+    /// The canonical common directory of every observed repo.
+    pub fn common_dirs(&self) -> Vec<PathBuf> {
+        self.lock().iter().map(|r| r.common_dir.clone()).collect()
     }
 
     /// The oplog of an observed repo.
@@ -455,6 +459,15 @@ impl ProtectedBackend for DaemonBackend {
 
     fn step(&self, plan: &StepPlan<'_>) -> Result<Box<dyn ProtectedStep>, StepError> {
         self.wiring.catalog.step(plan)
+    }
+
+    fn agent_admission(
+        &self,
+        operation: OperationId,
+        args: &OperationArgs,
+        repo: &RepoHandle,
+    ) -> Result<(), RejectReason> {
+        self.wiring.catalog.agent_admission(operation, args, repo)
     }
 
     fn allowlist(&self) -> &dyn McpAllowlist {

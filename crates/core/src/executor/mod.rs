@@ -523,10 +523,20 @@ impl Executor {
         repo: &RepoHandle,
         who: &Who,
         layer: Layer,
+        caller_mcp: bool,
         session_env: &SessionEnv,
     ) -> Result<(RepoFacts, OpPlan, bool, [u8; 32]), ExecError> {
+        // A connection with the `mcp` profile creates a worktree only for an attributed agent;
+        // `admit` is left as it is, so `commit` and `snapshot` keep their rule.
+        if op == OperationId::CreateWorktree && caller_mcp && !who.is_agent() {
+            return Err(RejectReason::UnattributedWithoutCockpit.into());
+        }
         let facts = backend.facts(repo)?;
         check_common(op, &facts)?;
+        // The checks only an agent gets, before the operation's own plan.
+        if layer == Layer::Mcp || caller_mcp {
+            backend.agent_admission(op, args, repo)?;
+        }
         let own_session = match &who.requester {
             crate::timemachine::oplog::Requester::Agent { session_id, .. } => Some(session_id),
             crate::timemachine::oplog::Requester::Unattributed => None,
@@ -585,6 +595,9 @@ impl Executor {
         }
         let op = input.params.operation;
         admit(op, input.layer, &r.who)?;
+        // Before parsing, so the `mcp` profile gets this reason and not the narrow schema's
+        // `invalid-params`.
+        cockpit_only_args(op, &input.params.args, input.layer, input.caller.mcp)?;
         // A snapshot is the one operation an agent takes outside the repo write lock, so the
         // allowlist follows the requester, not the channel it declared: a direct client running
         // under an agent is held to it too.
@@ -616,6 +629,7 @@ impl Executor {
             &input.repo,
             &r.who,
             input.layer,
+            input.caller.mcp,
             &session_env,
         )?;
         let mut warnings = op_plan.warnings.clone();
@@ -812,6 +826,7 @@ impl Executor {
             &plan.repo,
             &plan.who,
             plan.layer,
+            plan.caller.mcp,
             &plan.session_env,
         ) {
             Ok((_, _, _, fp)) => fp,
@@ -986,6 +1001,7 @@ impl Executor {
             &plan.repo,
             &plan.who,
             plan.layer,
+            plan.caller.mcp,
             &plan.session_env,
         ) {
             Ok(p) => p,
@@ -1259,14 +1275,22 @@ impl ProtectedStep for ExecStep<'_> {
 }
 
 /// The arguments of `create-worktree` only the cockpit layer, outside the `mcp` profile, may
-/// send (D12). Signature stub (US-MCP-019 T004): refuses nothing until the rule is built.
-#[allow(dead_code)]
+/// send: any of them present, whatever its value, from another layer or from a connection with
+/// the `mcp` profile is `not-available-for-layer`.
 fn cockpit_only_args(
-    _op: OperationId,
-    _args: &serde_json::Map<String, serde_json::Value>,
-    _layer: Layer,
-    _mcp: bool,
+    op: OperationId,
+    args: &serde_json::Map<String, serde_json::Value>,
+    layer: Layer,
+    mcp: bool,
 ) -> Result<(), RejectReason> {
+    let present = || {
+        gitraptor_api::catalog::COCKPIT_ONLY_CREATE_ARGS
+            .iter()
+            .any(|key| args.contains_key(*key))
+    };
+    if op == OperationId::CreateWorktree && (layer != Layer::Cockpit || mcp) && present() {
+        return Err(RejectReason::NotAvailableForLayer);
+    }
     Ok(())
 }
 
