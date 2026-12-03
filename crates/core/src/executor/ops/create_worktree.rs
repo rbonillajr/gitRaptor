@@ -32,6 +32,18 @@ use crate::timemachine::protected::{
     ProtectedStep, RepoHandle, StepCtx, StepError, StepFailure, StepOutput, StepScope,
 };
 
+/// A test's action in the window before `create_dir`.
+#[cfg(test)]
+pub(crate) type MkdirHook = Box<dyn Fn(&Path)>;
+
+#[cfg(test)]
+std::thread_local! {
+    /// Called by the step with its path right before `create_dir`, in the thread that runs it:
+    /// the window an ancestor swap would use.
+    pub(crate) static BEFORE_MKDIR: std::cell::RefCell<Option<MkdirHook>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// The log event of every line of this arm.
 const LOG_EVENT: &str = "create-worktree";
 
@@ -301,7 +313,7 @@ impl CreateWorktreeStep {
     /// The new folder is the one the step made, and its `.git` points into the repo's
     /// worktrees.
     fn verified(&self, made: (u64, u64)) -> bool {
-        if identity(&self.path) != Some(made) {
+        if !self.resolves_to_plan() || identity(&self.path) != Some(made) {
             return false;
         }
         let dot_git = self.path.join(".git");
@@ -319,6 +331,20 @@ impl CreateWorktreeStep {
                     p.starts_with(&worktrees)
                 })
         })
+    }
+
+    /// The planned path resolves to itself and stays out of every protected root. `lstat` does
+    /// not follow the last component but does resolve its parents, so an ancestor swapped for a
+    /// link after the last check is only seen here.
+    fn resolves_to_plan(&self) -> bool {
+        let Ok(canonical) = std::fs::canonicalize(&self.path) else {
+            return false;
+        };
+        canonical == self.path
+            && !self.protected.iter().any(|root| {
+                let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.clone());
+                canonical.starts_with(&root)
+            })
     }
 
     /// Whether the branch exists now.
@@ -373,6 +399,12 @@ impl ProtectedStep for CreateWorktreeStep {
             self.env.home.as_deref(),
         )
         .map_err(|_| unchanged())?;
+        #[cfg(test)]
+        BEFORE_MKDIR.with(|hook| {
+            if let Some(hook) = hook.borrow().as_ref() {
+                hook(&self.path);
+            }
+        });
         // Not recursive, fails on anything there (a link too) and never follows one.
         if std::fs::create_dir(&self.path).is_err() {
             return Err(self.fail(ctx, "mkdir-failed", unchanged()));
@@ -380,6 +412,19 @@ impl ProtectedStep for CreateWorktreeStep {
         let Some(made) = identity(&self.path) else {
             return Err(self.fail(ctx, "mkdir-failed", StepError::new("the new folder moved")));
         };
+        // The folder made must be the planned one: an ancestor swapped for a link since the last
+        // check would put it (and Git's worktree) somewhere else. Only that empty folder goes.
+        if !self.resolves_to_plan() {
+            if identity(&self.path) == Some(made) {
+                let _ = std::fs::remove_dir(&self.path);
+            }
+            let error = if identity(&self.path).is_none() {
+                unchanged()
+            } else {
+                StepError::new("the new folder is not at the planned path")
+            };
+            return Err(self.fail(ctx, "post-check-failed", error));
+        }
         let ran = run_git(ctx, cmd, &self.cancel.clone());
         let ok = matches!(&ran, Ok(r) if r.status.success());
         if !ok {
