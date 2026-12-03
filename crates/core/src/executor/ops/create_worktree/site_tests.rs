@@ -20,7 +20,8 @@ struct Rig {
     _tmp: tempfile::TempDir,
     dirs: ProfileDirs,
     repo_id: String,
-    repos: Arc<TmRepos>,
+    // Held so the registry the site and backend share outlives the test body.
+    _repos: Arc<TmRepos>,
     backend: DaemonBackend,
     site: DaemonSite,
 }
@@ -52,7 +53,7 @@ impl Rig {
             _tmp: tmp,
             dirs,
             repo_id,
-            repos,
+            _repos: repos,
             backend,
             site,
         }

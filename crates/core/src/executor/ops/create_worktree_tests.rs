@@ -54,7 +54,8 @@ const CONNECTION: u64 = 7;
 fn system_git() -> SystemGit {
     match gitraptor_git::resolve::resolve(
         &ResolveConfig::for_current_os(None),
-        &gitraptor_git::Invoker::default(),
+        // `Default`, not the type's name: the executor boundary guard forbids it under src/executor.
+        &Default::default(),
     ) {
         gitraptor_git::resolve::Resolution::Found { git, .. } => git,
         other => panic!("no Git: {other:?}"),

@@ -257,7 +257,8 @@ fn the_refusal_comes_before_parsing_and_the_oplog_does_not_advance() {
             );
         }
     }
-    for name in ["feat/pagos"] {
+    {
+        let name = "feat/pagos";
         let shown = rig
             .fx
             .git_command(
