@@ -76,3 +76,4 @@
 {"v":1,"ts":"2026-11-21T16:01:54.312Z","event":"updated","session":"9c33ef55-a09b-462a-8b1f-48e9b97b9196","rel":"user-stories/US-CKP-017-descartar-worktree.md","id":"US-CKP-017","type":"us","sha":"2d5e2d79488ca74d"}
 {"v":1,"ts":"2026-11-21T16:01:55.279Z","event":"updated","session":"9c33ef55-a09b-462a-8b1f-48e9b97b9196","rel":"user-stories/US-CKP-017-descartar-worktree.md","id":"US-CKP-017","type":"us","sha":"f5c971d496afeb4d"}
 {"v":1,"ts":"2026-11-21T16:01:55.848Z","event":"updated","session":"9c33ef55-a09b-462a-8b1f-48e9b97b9196","rel":"user-stories/US-CKP-017-descartar-worktree.md","id":"US-CKP-017","type":"us","sha":"94c0e24052bdaf80"}
+{"v":1,"ts":"2026-12-03T18:54:06.463Z","event":"updated","session":"de1c7d04-a34f-429c-8417-88d6294438d0","rel":"../../../architecture/decisions/ADR-CKP-002-catalogo-operaciones-ejecutor.md","id":"ADR-CKP-002","type":"adr","sha":"961b870a3d878cac"}
