@@ -116,7 +116,17 @@ impl Machine {
         Self::build(true, true)
     }
 
+    /// A plain repo whose personal `cockpit.worktreePathTemplate` puts new worktrees under
+    /// `<root>/link`, a symlink to `<root>/work`: the parent of the new path crosses a link.
+    fn symlinked_template() -> Self {
+        Self::build_with(false, true, true)
+    }
+
     fn build(linked: bool, guard: bool) -> Self {
+        Self::build_with(linked, guard, false)
+    }
+
+    fn build_with(linked: bool, guard: bool, symlinked_template: bool) -> Self {
         let f = Fixture::with_commit(&git_from_path());
         // The parent of the repos must be private to its owner and not writable by others.
         std::fs::set_permissions(&f.root, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -139,6 +149,19 @@ impl Machine {
         for dir in ["", "data", "config", "state"] {
             std::fs::set_permissions(f.profile.join(dir), std::fs::Permissions::from_mode(0o700))
                 .unwrap();
+        }
+        if symlinked_template {
+            let work = f.root.join("work");
+            std::fs::create_dir(&work).unwrap();
+            std::fs::set_permissions(&work, std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::os::unix::fs::symlink(&work, f.root.join("link")).unwrap();
+            let template = format!("{}/link/<repo>-<rama>", path(&f.root));
+            let config = ProfileDirs::under_root(&f.profile).config;
+            std::fs::write(
+                config.join("settings.json"),
+                json!({"cockpit": {"worktreePathTemplate": template}}).to_string(),
+            )
+            .unwrap();
         }
         let m = Self { f, repo, wt };
         let shown = path(&m.repo).to_owned();
@@ -507,12 +530,33 @@ fn the_refusals_of_the_story_have_no_effects() {
     );
     drop(agent);
 
+    // Amended with the coordinator's approval (2026-12-03): the daemon only sees the canonical
+    // path of a repo reached through a link, so that case creates at the canonical sibling. The
+    // story's symlinked parent is a template whose parent crosses a link: that one is refused.
     let linked = Machine::linked();
     let mut agent = linked.agent_session();
-    let (refs, trees) = (linked.refs(), linked.worktrees());
     let result = agent.create_worktree("feat/pagos");
-    assert_refused_without_effects(&linked, &result, "invalid-location", &refs, trees);
-    assert!(!linked.f.root.join("work").join("shop-feat-pagos").exists());
+    assert_eq!(
+        result["isError"], false,
+        "a repo reached through a link creates at its canonical path: {result}"
+    );
+    assert!(linked.f.root.join("work").join("shop-feat-pagos").is_dir());
+    drop(agent);
+
+    let crossing = Machine::symlinked_template();
+    let mut agent = crossing.agent_session();
+    let (refs, trees) = (crossing.refs(), crossing.worktrees());
+    let result = agent.create_worktree("feat/pagos");
+    assert_refused_without_effects(&crossing, &result, "invalid-location", &refs, trees);
+    assert!(
+        !crossing
+            .f
+            .root
+            .join("work")
+            .join("shop-feat-pagos")
+            .exists()
+    );
+    assert!(!crossing.folder().exists());
 
     let early = Machine::without_base();
     let mut agent = early.agent_session();
