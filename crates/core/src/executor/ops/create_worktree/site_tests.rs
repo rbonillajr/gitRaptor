@@ -6,6 +6,7 @@ use std::sync::Arc;
 use gitraptor_git::RefName;
 use gitraptor_policy::team::{Confirmed, ConfirmedFloor};
 use gitraptor_testkit::Fixture;
+use gitraptor_testkit::fixture::canonical_dir;
 
 use super::*;
 use crate::executor::ops::create_worktree::site::{DaemonSite, WorktreeSite};
@@ -34,7 +35,7 @@ impl Rig {
         }
         let tmp = tempfile::tempdir().expect("profile dir");
         let dirs = ProfileDirs::under_root(tmp.path().join("profile"));
-        let common = fx.repo.join(".git").canonicalize().expect("common dir");
+        let common = canonical_dir(&fx.repo.join(".git"));
         let mut profile = Profile::open(dirs.clone()).expect("profile").0;
         let (entry, _) = profile.add_repo(&common, None, 1).expect("add repo");
         drop(profile);
@@ -66,7 +67,7 @@ impl Rig {
             .expect("the repo is observed");
         if self.fx.root.join("bare.git").exists() {
             // The same repo id, with the Git directory of a bare repo: no main worktree.
-            handle.common_dir = self.fx.root.join("bare.git").canonicalize().expect("bare");
+            handle.common_dir = canonical_dir(&self.fx.root.join("bare.git"));
         }
         handle
     }
@@ -133,7 +134,7 @@ fn the_protected_roots_are_the_profile_the_common_dir_and_every_observed_worktre
             .iter()
             .any(|r| r == p || r.starts_with(p) || p.starts_with(r))
     };
-    let common = rig.fx.repo.join(".git").canonicalize().unwrap();
+    let common = canonical_dir(&rig.fx.repo.join(".git"));
     assert!(
         has(&rig._tmp.path().join("profile")),
         "the profile is protected: {:?}",
@@ -145,17 +146,17 @@ fn the_protected_roots_are_the_profile_the_common_dir_and_every_observed_worktre
         site.protected
     );
     assert!(
-        has(&rig.fx.repo.canonicalize().unwrap()),
+        has(&canonical_dir(&rig.fx.repo)),
         "the main worktree is protected"
     );
     assert!(
-        has(&wt.canonicalize().unwrap()),
+        has(&canonical_dir(&wt)),
         "every observed worktree is protected, read now: {:?}",
         site.protected
     );
     assert_eq!(
         site.main_root.as_deref(),
-        rig.fx.repo.canonicalize().ok().as_deref()
+        Some(canonical_dir(&rig.fx.repo).as_path())
     );
 }
 
