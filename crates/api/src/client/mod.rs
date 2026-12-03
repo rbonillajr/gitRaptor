@@ -220,6 +220,8 @@ pub struct Client {
     /// Answers to pending ids that a [`Client::call`] read while waiting for its own.
     replies: VecDeque<(u64, Response)>,
     hello: HelloResult,
+    /// What `connection.accept` answered; empty when none was sent.
+    accepted: Vec<String>,
     /// The part of a frame read before a timeout, kept for the next read: dropping it would
     /// leave the stream in the middle of a line.
     #[cfg(any(unix, windows))]
@@ -345,6 +347,7 @@ impl Client {
                 requester: None,
                 capabilities: None,
             },
+            accepted: Vec::new(),
             partial: Vec::new(),
             partial_too_large: false,
         })
@@ -388,9 +391,10 @@ impl Client {
         &self.hello
     }
 
-    /// Signature stub (US-DSK-001 W5): the expert replaces the body.
+    /// The capabilities the daemon accepted in `connection.accept`; empty when the client sent
+    /// none (nothing to ask) so a caller fails closed.
     pub fn accepted_capabilities(&self) -> &[String] {
-        &[]
+        &self.accepted
     }
 
     /// Capabilities this binary understands that the daemon does not serve
@@ -422,12 +426,13 @@ impl Client {
             .map(|c| c.name.to_owned())
             .collect();
         if !wanted.is_empty() {
-            let _: crate::capability::AcceptResult = self.call(
+            let result: crate::capability::AcceptResult = self.call(
                 methods::CONNECTION_ACCEPT,
                 crate::capability::AcceptParams {
                     capabilities: wanted,
                 },
             )?;
+            self.accepted = result.capabilities;
         }
         Ok(())
     }
