@@ -169,9 +169,9 @@ impl RepoReader {
                 if Instant::now() >= limits.deadline {
                     // The skip itself did not fit: an empty page that keeps the position.
                     page.position = skip;
-                    return Ok(Lookup::Found(GitLogOutcome::Page(self.timed_out_in_skip(
-                        page, resume,
-                    ))));
+                    return Ok(Lookup::Found(GitLogOutcome::Page(
+                        self.timed_out_in_skip(page, resume),
+                    )));
                 }
             }
             ticks += 1;
