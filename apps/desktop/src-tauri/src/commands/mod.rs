@@ -8,6 +8,8 @@ pub mod engine_retry;
 pub mod engine_watch;
 pub mod fleet_open;
 pub mod guard_blocks;
+pub mod repo_pick;
+pub mod write;
 
 /// The invoke handler with every command of the list.
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {

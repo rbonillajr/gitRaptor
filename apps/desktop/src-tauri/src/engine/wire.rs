@@ -23,6 +23,7 @@ pub enum EngineMessage {
         restricted: bool,
         activity: bool,
         discovery: bool,
+        mode: crate::engine::write_gate::WriteMode,
     },
     Global(GlobalDto),
     EngineState {
@@ -99,6 +100,17 @@ pub enum EngineMessage {
         repo_id: String,
         cause: GuardUnavailableCause,
         protection: Option<ProtectionDto>,
+    },
+    /// Signature stub (US-DSK-001 T003).
+    RepoTarget {
+        target: RepoTargetDto,
+    },
+    RepoTargetNone {
+        cause: TargetNoneCause,
+    },
+    RepoAddResult {
+        target_id: String,
+        result: RepoAddResultDto,
     },
 }
 
@@ -699,7 +711,9 @@ pub enum CountDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CandidateDto {
+    pub candidate_id: String,
     pub name: String,
     pub path: String,
 }
@@ -824,5 +838,91 @@ pub struct CommitDto {
 #[serde(rename_all = "kebab-case")]
 pub enum GraphUnavailableReason {
     Unsupported,
+    Failed,
+}
+
+// ---- US-DSK-001 T003 signature stubs: the shapes of § Tipos y datos compartidos.
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoTargetDto {
+    pub target_id: String,
+    pub name: String,
+    pub path: String,
+    pub state: TargetState,
+    pub mode: crate::engine::write_gate::WriteMode,
+    pub command: AddCommandDto,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "state",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum TargetState {
+    Observed { repo_id: String },
+    NotObserved,
+    Invalid,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum AddCommandDto {
+    Offered { command: String },
+    NotOffered { reason: AddNotOffered },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AddNotOffered {
+    RaptorUnknown,
+    UnsafeText,
+    Invalid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TargetNoneCause {
+    Cancelled,
+    UnknownCandidate,
+    UnsupportedPath,
+    NoSession,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AddOutcome {
+    New,
+    AlreadyObserved,
+    Reactivated,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AddRejection {
+    NotARepo,
+    Untrusted,
+    Unreadable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "status",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum RepoAddResultDto {
+    Added {
+        repo_id: String,
+        outcome: AddOutcome,
+    },
+    Rejected {
+        reason: AddRejection,
+    },
+    ReadOnly,
+    PresenceUnavailable,
+    Refused,
+    Expired,
     Failed,
 }

@@ -52,6 +52,10 @@ pub trait Link: Send {
     fn reply(&mut self, _id: u64) -> Option<Result<Value, LinkError>> {
         None
     }
+    /// Signature stub (US-DSK-001 T003): the capabilities this connection accepted.
+    fn accepted(&self) -> &[String] {
+        &[]
+    }
     /// Asks the daemon to cancel the request `id` without waiting for the answer. The answer of
     /// `id` is still kept for [`Link::reply`]: the daemon frees its slot only when it arrives.
     fn cancel(&mut self, _id: u64) {}

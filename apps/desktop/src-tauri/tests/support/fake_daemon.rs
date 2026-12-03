@@ -34,9 +34,9 @@ use gitraptor_api::guard::{
 use gitraptor_api::messages::{
     BaseBranchView, BaseStatusView, ChangeCounts, CommitCountView, ConnectionProfile, DaemonView,
     DivergenceView, EngineStateView, EngineView, HeadView, HelloResult, IncompatibleData,
-    McpSnapshot, RepoStateView, RepoTier, RepoView, ResyncNotification, ResyncReason,
-    SessionStateView, SessionView, SessionsListParams, Snapshot, UnsubscribeParams, WorktreeStatus,
-    WorktreeView,
+    McpSnapshot, RepoAddOutcome, RepoAddParams, RepoAddResult, RepoStateView, RepoTier, RepoView,
+    ResyncNotification, ResyncReason, SessionStateView, SessionView, SessionsListParams, Snapshot,
+    UnsubscribeParams, WorktreeStatus, WorktreeView,
 };
 use gitraptor_api::methods;
 use gitraptor_api::prediction::{
@@ -46,9 +46,10 @@ use gitraptor_api::prediction::{
 };
 use gitraptor_api::rpc::{ErrorObject, Id, Notification, Request, Response, code};
 use gitraptor_api::scope::{
-    AttentionView, AutostartView, ConnectionRequester, GlobalSnapshot, RepoSnapshot,
-    RepoSummaryView, Scope, ScopeEventNotification, ScopeResyncNotification, ScopeSnapshot,
-    ScopeSnapshotParams, ScopeSubscribeParams, ScopeSubscribeResult,
+    AttentionView, AutostartView, ConnectionRequester, GlobalSnapshot, RepoLocateParams,
+    RepoLocateResult, RepoSnapshot, RepoSummaryView, Scope, ScopeEventNotification,
+    ScopeResyncNotification, ScopeSnapshot, ScopeSnapshotParams, ScopeSubscribeParams,
+    ScopeSubscribeResult,
 };
 use gitraptor_api::{Untrusted, UntrustedName};
 use gitraptor_desktop::engine::link::{ConnectFailure, Connector, Link, SocketConnector};
@@ -112,6 +113,11 @@ pub struct Script {
     pub graph_refuse: Option<i64>,
     /// Answer `query-busy` to the first N `graph.lanes` requests, whatever is in flight.
     pub graph_busy_first: u32,
+    /// Paths `repo.locate` answers as observed besides `/w/tienda` and its subfolders, with the
+    /// repo id (US-DSK-001 "tienda" script: what a terminal added later).
+    pub locate_extra: HashMap<String, String>,
+    /// Answer every `repo.add` with this JSON-RPC error `(code, data)` instead of by path.
+    pub add_refusal: Option<(i64, Option<Value>)>,
 }
 
 impl Default for Script {
@@ -158,6 +164,8 @@ impl Default for Script {
             graph_hidden: false,
             graph_refuse: None,
             graph_busy_first: 0,
+            locate_extra: HashMap::new(),
+            add_refusal: None,
         }
     }
 }
@@ -641,6 +649,64 @@ fn invalid(id: &Id) -> Response {
     )
 }
 
+/// `repo.locate` of the "tienda" script: `/w/tienda` and its subfolders are observed, a relative
+/// path is invalid and anything else is not observed (`NOT_FOUND`).
+fn locate(id: Id, script: &Script, path: &str) -> Response {
+    if !std::path::Path::new(path).is_absolute() {
+        return invalid(&id);
+    }
+    let observed = if path == TIENDA_MAIN || path.starts_with("/w/tienda/") {
+        Some(("tienda".to_owned(), TIENDA_MAIN.to_owned()))
+    } else {
+        script
+            .locate_extra
+            .get(path)
+            .map(|repo| (repo.clone(), path.to_owned()))
+    };
+    match observed {
+        Some((repo_id, worktree)) => Response::ok(
+            id,
+            RepoLocateResult {
+                repo_id,
+                worktree: Untrusted::new(worktree),
+            },
+        ),
+        None => Response::err(Some(id), ErrorObject::new(code::NOT_FOUND, "not found")),
+    }
+}
+
+/// `repo.add` of the "tienda" script: `/w/nuevo` is new, any other path is not a repo, unless the
+/// script fixes an error for every call.
+fn add(id: Id, script: &Script, path: &str) -> Response {
+    if let Some((code, data)) = &script.add_refusal {
+        return Response::err(
+            Some(id),
+            ErrorObject {
+                code: *code,
+                message: "refused".to_owned(),
+                data: data.clone(),
+            },
+        );
+    }
+    if path == "/w/nuevo" {
+        return Response::ok(
+            id,
+            RepoAddResult {
+                outcome: RepoAddOutcome::New,
+                repo: repo_snapshot("nuevo", "/w/nuevo/.git", REPO_SEQ, Vec::new()).repo,
+            },
+        );
+    }
+    Response::err(
+        Some(id),
+        ErrorObject {
+            code: code::REPO_REJECTED,
+            message: "rejected".to_owned(),
+            data: Some(json!({"reason": "not-a-repo"})),
+        },
+    )
+}
+
 fn answer(shared: &Shared, request: &Request, params: Value) -> Response {
     let id = request.id.clone();
     let script = lock(&shared.script).clone();
@@ -810,6 +876,14 @@ fn answer(shared: &Shared, request: &Request, params: Value) -> Response {
         }
         methods::EVENTS_UNSUBSCRIBE => match serde_json::from_value::<UnsubscribeParams>(params) {
             Ok(_) => Response::ok(id, json!({})),
+            Err(_) => invalid(&id),
+        },
+        methods::REPO_LOCATE => match serde_json::from_value::<RepoLocateParams>(params) {
+            Ok(p) => locate(id, &script, &p.path),
+            Err(_) => invalid(&id),
+        },
+        methods::REPO_ADD => match serde_json::from_value::<RepoAddParams>(params) {
+            Ok(p) => add(id, &script, &p.path),
             Err(_) => invalid(&id),
         },
         _ => Response::err(
@@ -1525,4 +1599,26 @@ pub fn script_tienda_graph(s: &mut Script) {
             vec![worktree_view("/w/tienda-develop", true, "main", 0, 0, 0)],
         ),
     );
+}
+
+// ------------------------------------------------------------ DS-US-DSK-001 script
+
+/// The "tienda" script of US-DSK-001: `tienda` and `notas` observed, and two discovered folders:
+/// `/w/nuevo` (a repo `repo.add` accepts) and `/Users/x/Descargas` (not a repo).
+pub fn script_tienda_add(s: &mut Script) {
+    script_tienda_and_notas(s);
+    s.candidates = vec![
+        CandidateView {
+            name: "nuevo".to_owned(),
+            path: "/w/nuevo".to_owned(),
+            root: "/w".to_owned(),
+            found_utc_ms: 1_700_000_000_000,
+        },
+        CandidateView {
+            name: "Descargas".to_owned(),
+            path: "/Users/x/Descargas".to_owned(),
+            root: "/Users/x".to_owned(),
+            found_utc_ms: 1_700_000_000_000,
+        },
+    ];
 }

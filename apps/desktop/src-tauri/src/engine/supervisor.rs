@@ -63,10 +63,48 @@ impl Sink {
 /// An order for the supervisor thread.
 pub enum HubCmd {
     Watch(Sink),
-    Retry { start: bool },
-    Open { repo_id: String },
-    GuardBlocks { repo_id: String },
+    Retry {
+        start: bool,
+    },
+    Open {
+        repo_id: String,
+    },
+    GuardBlocks {
+        repo_id: String,
+    },
     Shutdown,
+    // Signature stubs of US-DSK-001 T002: the supervisor ignores them until T003.
+    Pick {
+        path: String,
+    },
+    PickCandidate {
+        candidate_id: String,
+    },
+    PickCancelled {
+        cause: super::wire::TargetNoneCause,
+    },
+    RepoAdd {
+        target_id: String,
+        token: super::write_gate::WriteToken,
+    },
+}
+
+impl HubCmd {
+    /// Signature stub (US-DSK-001 T002): exhaustive, no wildcard.
+    #[must_use]
+    pub fn is_write(&self) -> bool {
+        match self {
+            Self::RepoAdd { .. } => true,
+            Self::Watch(_)
+            | Self::Retry { .. }
+            | Self::Open { .. }
+            | Self::GuardBlocks { .. }
+            | Self::Shutdown
+            | Self::Pick { .. }
+            | Self::PickCandidate { .. }
+            | Self::PickCancelled { .. } => false,
+        }
+    }
 }
 
 /// The running supervisor: dropping it shuts the thread down and waits for it.
@@ -495,7 +533,13 @@ fn wait(ctx: &mut Ctx, rx: &Receiver<HubCmd>, delay: Duration) -> Wake {
             Ok(HubCmd::Retry { start }) => return Wake::Retry(start),
             Ok(HubCmd::Watch(sink)) => ctx.on_watch(sink),
             Ok(HubCmd::Open { repo_id }) => ctx.open = Some(repo_id),
-            Ok(HubCmd::GuardBlocks { .. }) => {}
+            Ok(
+                HubCmd::GuardBlocks { .. }
+                | HubCmd::Pick { .. }
+                | HubCmd::PickCandidate { .. }
+                | HubCmd::PickCancelled { .. }
+                | HubCmd::RepoAdd { .. },
+            ) => {}
             Err(RecvTimeoutError::Timeout) => return Wake::Elapsed,
         }
     }
@@ -507,7 +551,12 @@ fn wait_for_shutdown(ctx: &mut Ctx, rx: &Receiver<HubCmd>) {
             HubCmd::Shutdown => return,
             HubCmd::Watch(sink) => ctx.on_watch(sink),
             HubCmd::Open { repo_id } => ctx.open = Some(repo_id),
-            HubCmd::Retry { .. } | HubCmd::GuardBlocks { .. } => {}
+            HubCmd::Retry { .. }
+            | HubCmd::GuardBlocks { .. }
+            | HubCmd::Pick { .. }
+            | HubCmd::PickCandidate { .. }
+            | HubCmd::PickCancelled { .. }
+            | HubCmd::RepoAdd { .. } => {}
         }
     }
 }
@@ -605,6 +654,7 @@ fn session(link: &mut dyn Link, ctx: &mut Ctx, rx: &Receiver<HubCmd>) -> End {
         restricted,
         activity: has(CAP_SCOPE_ACTIVITY.name),
         discovery: has(CAP_DISCOVERY_EVENTS.name),
+        mode: crate::engine::write_gate::WriteMode::ReadOnly, // stub (US-DSK-001 T003)
     });
     ctx.show(ConnState::Syncing);
     let mut track = SeqTrack::default();
@@ -729,6 +779,12 @@ fn stream(
                         return end;
                     }
                 }
+                Ok(
+                    HubCmd::Pick { .. }
+                    | HubCmd::PickCandidate { .. }
+                    | HubCmd::PickCancelled { .. }
+                    | HubCmd::RepoAdd { .. },
+                ) => {}
                 Err(TryRecvError::Empty) => break,
             }
         }

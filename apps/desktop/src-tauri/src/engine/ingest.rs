@@ -478,6 +478,7 @@ fn attention(view: &AttentionView) -> AttentionDto {
 /// A discovered repo as a DTO.
 pub fn candidate(candidate: &CandidateView) -> CandidateDto {
     CandidateDto {
+        candidate_id: String::new(), // stub (US-DSK-001 T003): the supervisor assigns `c<n>`
         name: visible(&candidate.name, NAME_MAX_CHARS),
         path: visible(&candidate.path, TEXT_MAX_CHARS),
     }
