@@ -32,6 +32,7 @@ use gitraptor_api::guard::{
     LoggedOperation, LoggedRef, PendingKind, ProtectionState,
 };
 
+use super::add_target;
 use super::exception_command;
 use super::shell_command;
 use super::wire::{
@@ -476,9 +477,9 @@ fn attention(view: &AttentionView) -> AttentionDto {
 }
 
 /// A discovered repo as a DTO.
-pub fn candidate(candidate: &CandidateView) -> CandidateDto {
+pub fn candidate(candidate: &CandidateView, candidate_id: String) -> CandidateDto {
     CandidateDto {
-        candidate_id: String::new(), // stub (US-DSK-001 T003): the supervisor assigns `c<n>`
+        candidate_id,
         name: visible(&candidate.name, NAME_MAX_CHARS),
         path: visible(&candidate.path, TEXT_MAX_CHARS),
     }
@@ -544,7 +545,11 @@ pub fn global_event(event: &Event) -> Vec<EngineMessage> {
             .collect(),
         event::REPO_DISCOVERED => decode::<RepoDiscoveredData>(event)
             .map(|data| EngineMessage::Discovered {
-                candidates: data.candidates.iter().map(candidate).collect(),
+                candidates: data
+                    .candidates
+                    .iter()
+                    .map(|c| candidate(c, add_target::next_id('c')))
+                    .collect(),
                 replace: false,
             })
             .into_iter()
