@@ -131,18 +131,21 @@ pub(super) fn agent_admission(
     let Ok(a) = create_args(args) else {
         return Ok(());
     };
+    // The branch rule needs nothing from the site, so it holds even when the site cannot be read.
+    if check_agent_branch(&a.branch).is_err() {
+        let log = site.site(repo).ok().and_then(|s| s.log);
+        log_refusal(log.as_ref(), &a.branch, RejectReason::InvalidBranch);
+        return Err(RejectReason::InvalidBranch);
+    }
+    // Without the site neither the floor nor the ceiling can be checked: refused (fail closed).
     let Ok(read) = site.site(repo) else {
-        // The plan answers for an unreadable site.
-        return Ok(());
+        return Err(RejectReason::NewPathRefused);
     };
     let log = read.log.as_ref();
     let refuse = |reason| {
         log_refusal(log, &a.branch, reason);
         Err(reason)
     };
-    if check_agent_branch(&a.branch).is_err() {
-        return refuse(RejectReason::InvalidBranch);
-    }
     let path = match new_path(&read, &a.branch) {
         Ok(path) => path,
         Err(reason) => return refuse(reason),
@@ -230,18 +233,18 @@ pub(super) fn step(
     let (Some(path), Some(base_oid)) = (text("path"), text("base_oid")) else {
         return Err(StepError::unchanged(StepFailure::Unchanged));
     };
-    let read = site.and_then(|s| s.site(plan.repo).ok());
+    // Without the protected roots the last check cannot be made: nothing runs (fail closed).
+    let read = site
+        .and_then(|s| s.site(plan.repo).ok())
+        .ok_or_else(|| StepError::unchanged(StepFailure::Unchanged))?;
     Ok(Box::new(CreateWorktreeStep {
         env: env.clone(),
         branch: a.branch.clone(),
         path: PathBuf::from(path),
         base_oid,
         common_dir: plan.repo.common_dir.clone(),
-        protected: read
-            .as_ref()
-            .map(|s| s.protected.clone())
-            .unwrap_or_default(),
-        log: read.and_then(|s| s.log),
+        protected: read.protected,
+        log: read.log,
         session: plan.session_env.clone(),
         cancel: plan.cancel.clone(),
     }))
