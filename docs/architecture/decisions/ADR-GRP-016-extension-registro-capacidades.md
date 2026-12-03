@@ -6,7 +6,7 @@ status: accepted
 accepted: 2026-10-06
 date: 2026-10-06
 created: 2026-10-06
-updated: 2026-10-28
+updated: 2026-12-03
 deciders: [Rene Bonilla]
 domain: GRP
 feature: motor-local
@@ -194,3 +194,11 @@ Dos reglas que las tres cumplen y que conviene dejar escritas:
 | Capacidad | Archivo del módulo | Qué cambia de forma | Quién la pide | Fuente |
 |---|---|---|---|---|
 | `observation.worktree-origin` | `crates/api/src/methods/observation.rs` | `WorktreeView.origin` (`WorktreeOriginView`: herramienta que creó el worktree, evidencia y, si es ajeno y no se debe tocar, `hands_off`) | CLI, TUI, `raptor-mcp` y la app | DS-US-WTL-005 |
+
+## Enmienda (2026-12-03, US-MCP-019: capacidad nueva)
+
+**Decisión del orquestador (2026-10-21), validada por Arquitecto.** Origen: DS-US-MCP-019 D8 (enmienda E5). Anota la capacidad que declara, en el formato de la tabla de 2026-10-28. No cambia ninguna regla ni el `status`.
+
+| Capacidad | Archivo del módulo | Qué cambia de forma | Quién la pide | Fuente |
+|---|---|---|---|---|
+| `operation.create-worktree` | `crates/api/src/methods/operation.rs` | `created` (`CreatedWorktree {path, branch}`) en `OperationRunResult` y `McpOperationRunResult` de un plan `create-worktree`. Los dos tipos son `deny_unknown_fields`, así que sin la capacidad el campo no se envía y el resultado conserva su forma | CLI, TUI, `raptor-mcp` y la app (todo cliente pide `capability::all()`) | DS-US-MCP-019 D8 |
